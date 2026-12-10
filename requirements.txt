@@ -1,0 +1,5 @@
+flask>=3.1.3
+docplex>=2.32.264
+cplex>=22.1.2.0
+pulp>=3.3.2
+ortools>=9.15

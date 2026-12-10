@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Solveurs OR — CPLEX Edition</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: #f0f4f8;
+      color: #1f2328;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .container { width: 100%; max-width: 760px; }
+
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { font-size: 1.7rem; font-weight: 700; }
+    header p  { margin-top: 6px; color: #57606a; font-size: 0.95rem; }
+
+    /* ── Badge CPLEX ────────────────────────────────────────── */
+    .panel-intro {
+      font-size: 0.875rem;
+      color: #57606a;
+      line-height: 1.65;
+      background: #f7f8fa;
+      border-left: 3px solid #3b82d4;
+      padding: 10px 14px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 20px;
+    }
+
+    .cplex-badge {
+      display: inline-block;
+      background: #78350f;
+      color: #fef3c7;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-left: 10px;
+      vertical-align: middle;
+    }
+
+    /* ── Solver detail row ──────────────────────────────────── */
+    .solver-detail {
+      display: flex;
+      gap: 20px;
+      margin-top: 16px;
+      padding: 10px 14px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      color: #92400e;
+      flex-wrap: wrap;
+    }
+    .solver-detail .sd-item { display: flex; align-items: center; gap: 5px; }
+    .solver-detail .sd-label { color: #b45309; font-weight: 600; }
+    .solver-detail .sd-value { font-family: "Courier New", monospace; font-weight: 700; }
+
+    /* ── Onglets ─────────────────────────────────────────────── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #e5e7eb;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #57606a;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      width: auto;
+      margin: 0;
+    }
+    .tab-btn.active { background: #fff; color: #1f2328; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .tab-btn:hover:not(.active) { color: #1f2328; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Cards ───────────────────────────────────────────────── */
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #57606a;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ── Grilles ─────────────────────────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+    label span { color: #57606a; font-weight: 400; font-size: 0.8rem; }
+
+    /* ── Tooltips ────────────────────────────────────────────── */
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #e5e7eb;
+      color: #57606a;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: default;
+      margin-left: 5px;
+      flex-shrink: 0;
+      vertical-align: middle;
+      user-select: none;
+    }
+    .tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2328;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 400;
+      line-height: 1.5;
+      padding: 7px 11px;
+      border-radius: 6px;
+      white-space: pre-line;
+      width: max-content;
+      max-width: 240px;
+      text-align: left;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 200;
+    }
+    .tip::before {
+      content: "";
+      position: absolute;
+      bottom: calc(100% + 2px);
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: #1f2328;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 200;
+    }
+    .tip:hover::after, .tip:hover::before { opacity: 1; }
+
+    input[type="number"] {
+      padding: 9px 12px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      color: #1f2328;
+      width: 100%;
+      -moz-appearance: textfield;
+      transition: border-color 0.15s;
+    }
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #3b82d4;
+      box-shadow: 0 0 0 3px rgba(59,130,212,0.15);
+    }
+
+    /* checkboxes CP */
+    .check-group { display: flex; flex-direction: column; gap: 10px; margin: 4px 0; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+    .check-row input[type="checkbox"] {
+      width: 16px; height: 16px;
+      accent-color: #3b82d4;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-row code {
+      background: #f0f4f8;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 0.85rem;
+      font-family: "Courier New", monospace;
+    }
+
+    /* ── Boutons ─────────────────────────────────────────────── */
+    button.btn-solve {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      background: #3b82d4;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      margin-top: 8px;
+    }
+    button.btn-solve:hover  { background: #2d6bbf; }
+    button.btn-solve:active { background: #2560ad; }
+
+    .help-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: 1px solid #d0d7de;
+      color: #57606a;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      width: auto;
+      margin: 0;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .help-btn:hover { border-color: #3b82d4; color: #3b82d4; background: none; }
+
+    /* ── Résultats MIP ───────────────────────────────────────── */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: #f7f8fa;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat .value { font-size: 1.8rem; font-weight: 700; }
+    .stat .label { font-size: 0.8rem; color: #57606a; margin-top: 4px; }
+    .stat.highlight { border-color: #3b82d4; }
+    .stat.highlight .value { color: #3b82d4; }
+
+    .constraint { margin-bottom: 16px; }
+    .constraint-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.875rem;
+      margin-bottom: 6px;
+    }
+    .constraint-header .name { font-weight: 500; }
+    .constraint-header .numbers { color: #57606a; }
+    .bar-bg { background: #e5e7eb; border-radius: 999px; height: 10px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: #3b82d4; transition: width 0.5s ease; }
+    .bar-fill.full { background: #e85050; }
+
+    /* ── Résultats CP ────────────────────────────────────────── */
+    .cp-summary {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding: 16px 20px;
+      background: #f7f8fa;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .cp-count {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #3b82d4;
+      line-height: 1;
+    }
+    .cp-count-label { font-size: 0.85rem; color: #57606a; margin-top: 2px; }
+
+    .solutions-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .solutions-table th {
+      background: #f7f8fa;
+      border: 1px solid #e5e7eb;
+      padding: 8px 14px;
+      text-align: center;
+      font-weight: 600;
+      color: #57606a;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 0.8rem;
+    }
+    .solutions-table td {
+      border: 1px solid #e5e7eb;
+      padding: 8px 14px;
+      text-align: center;
+    }
+    .solutions-table tr:nth-child(even) td { background: #fafafa; }
+    .solutions-table tr.first-row td { background: #eff6ff; font-weight: 600; }
+
+    /* ── Badges ──────────────────────────────────────────────── */
+    .status-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .status-badge.error { background: #fee2e2; color: #991b1b; }
+
+    .error-msg { color: #e85050; font-size: 0.875rem; margin-top: 8px; display: none; }
+
+    /* ── Modale Help ─────────────────────────────────────────── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .overlay.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 32px 36px;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 16px; right: 20px;
+      background: none; border: none;
+      font-size: 1.4rem; cursor: pointer;
+      color: #57606a;
+      width: auto; margin: 0;
+      padding: 4px 8px; border-radius: 6px;
+    }
+    .modal-close:hover { background: #f0f4f8; color: #1f2328; }
+
+    .modal h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 4px; }
+    .modal .subtitle { color: #57606a; font-size: 0.88rem; margin-bottom: 22px; }
+    .modal h4 {
+      font-size: 0.82rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      color: #57606a; margin: 18px 0 8px;
+      padding-bottom: 5px; border-bottom: 1px solid #e5e7eb;
+    }
+    .modal p, .modal li { font-size: 0.9rem; line-height: 1.65; }
+    .modal ul { padding-left: 18px; }
+    .modal li { margin-bottom: 4px; }
+
+    .formula-box {
+      background: #f7f8fa; border: 1px solid #e5e7eb;
+      border-radius: 8px; padding: 14px 18px; margin: 10px 0;
+      font-family: "Courier New", monospace;
+      font-size: 0.88rem; line-height: 1.9;
+    }
+    .formula-box .comment { color: #57606a; font-style: italic; }
+
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .info-card {
+      background: #f7f8fa; border: 1px solid #e5e7eb;
+      border-radius: 8px; padding: 12px 14px;
+    }
+    .info-card .ic-title { font-weight: 600; font-size: 0.85rem; margin-bottom: 3px; }
+    .info-card .ic-body  { font-size: 0.8rem; color: #57606a; line-height: 1.5; }
+
+    .tag {
+      display: inline-block;
+      background: #eff6ff; color: #1d4ed8;
+      border-radius: 4px; padding: 2px 7px;
+      font-size: 0.76rem; font-weight: 600; margin-right: 3px;
+    }
+    /* ── Constructeur de contraintes MIP ────────────────────────── */
+    .cst-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+    .cst-row label { gap: 4px; }
+    .btn-remove {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px; height: 32px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      background: #f7f8fa;
+      color: #57606a;
+      font-size: 1rem;
+      cursor: pointer;
+      line-height: 1;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s;
+      margin-top: auto;
+    }
+    .btn-remove:hover { background: #fee2e2; border-color: #e85050; color: #e85050; }
+    .btn-add-cst {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: 1px dashed #d0d7de;
+      color: #57606a;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      width: auto;
+      margin: 4px 0 16px;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-add-cst:hover { border-color: #3b82d4; color: #3b82d4; }
+
+    /* ── Selecteur N-variables CP ────────────────────────────────── */
+    .nvar-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      background: #f7f8fa;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .nvar-row label { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; margin: 0; }
+    .nvar-row input[type="number"] { width: 70px; }
+    .nvar-sep { color: #d0d7de; font-size: 1.1rem; }
+
+    /* ── Sélecteur d'exemples ────────────────────────────────────── */
+    .example-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .example-bar .ex-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #57606a;
+      white-space: nowrap;
+    }
+    .example-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: none;
+      border: 1px solid #d0d7de;
+      color: #1f2328;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      width: auto;
+      margin: 0;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .example-btn:hover { border-color: #3b82d4; background: #eff6ff; color: #1d4ed8; }
+    .example-btn.active { border-color: #3b82d4; background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>⚙️ Solveurs d'Optimisation <span class="cplex-badge">IBM CPLEX 22.2</span></h1>
+    <p>MIP — Programmation Linéaire en Nombres Entiers &nbsp;·&nbsp; CP — Programmation par Contraintes &nbsp;·&nbsp; Transport — Minimisation de Coût</p>
+  </header>
+
+  <!-- Onglets -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="mip">📊 MIP — Maximisation de Profit</button>
+    <button class="tab-btn"        data-tab="cp" >🧩 CP — Satisfaction de Contraintes</button>
+    <button class="tab-btn"        data-tab="tr" >🚚 Transport — Minimisation de Coût</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PANNEAU MIP
+  ══════════════════════════════════════════════════════════════ -->
+  <div class="tab-panel active" id="panel-mip">
+
+    <!-- Modale Help MIP -->
+    <div class="overlay" id="help-mip-overlay">
+      <div class="modal">
+        <button class="modal-close" data-close="help-mip-overlay">✕</button>
+        <h3>MIP — Comment ça marche ?</h3>
+        <p class="subtitle">Programmation linéaire en nombres entiers (ILP) · Solveur IBM CPLEX 22.2</p>
+
+        <h4>Le problème</h4>
+        <p>Une entreprise fabrique deux produits (<strong>A</strong> et <strong>B</strong>).
+        Chaque produit génère un profit unitaire, mais consomme des ressources limitées.
+        L'objectif est de trouver les quantités à produire pour <strong>maximiser le profit total</strong>
+        sans dépasser les capacités disponibles.</p>
+
+        <h4>Formulation mathématique</h4>
+        <div class="formula-box">
+          <span class="comment">// Objectif — maximiser</span><br>
+          Max &nbsp;P<sub>A</sub>·x + P<sub>B</sub>·y<br><br>
+          <span class="comment">// Contraintes</span><br>
+          c<sub>A,i</sub>·x + c<sub>B,i</sub>·y ≤ Max<sub>i</sub> &nbsp; ∀ i<br><br>
+          x, y ∈ ℤ⁺ &nbsp;<span class="comment">(entiers positifs)</span>
+        </div>
+
+        <h4>Variables du formulaire</h4>
+        <div class="info-grid">
+          <div class="info-card"><div class="ic-title">Profit A / B</div><div class="ic-body">Gain en € par unité produite. Coefficients de la fonction objectif.</div></div>
+          <div class="info-card"><div class="ic-title">Main d'œuvre A / B</div><div class="ic-body">Heures de travail nécessaires par unité produite.</div></div>
+          <div class="info-card"><div class="ic-title">Capacité totale (h)</div><div class="ic-body">Heures disponibles — contrainte à ne pas dépasser.</div></div>
+          <div class="info-card"><div class="ic-title">Matières premières A / B</div><div class="ic-body">Kg de matières consommées par unité produite.</div></div>
+        </div>
+
+        <h4>Détails solveur CPLEX</h4>
+        <div class="info-grid">
+          <div class="info-card"><div class="ic-title">Temps de résolution</div><div class="ic-body">Temps CPU mesuré côté Python (perf_counter) depuis l'appel solve() jusqu'à la réponse.</div></div>
+          <div class="info-card"><div class="ic-title">Gap MIP (%)</div><div class="ic-body">Écart relatif entre la meilleure solution entière et la borne LP. 0% = optimal prouvé.</div></div>
+          <div class="info-card"><div class="ic-title">Nœuds explorés</div><div class="ic-body">Nombre de nœuds branch-and-bound explorés. Sur des petits problèmes, souvent 0 (LP relaxation = entière).</div></div>
+          <div class="info-card"><div class="ic-title">Community Edition</div><div class="ic-body">Limite : 1000 variables × 1000 contraintes. Suffisant pour tous les exemples proposés ici.</div></div>
+        </div>
+
+        <h4>Lire les résultats</h4>
+        <ul>
+          <li><strong>Barre bleue</strong> — ressource partiellement utilisée.</li>
+          <li><strong>Barre rouge</strong> — contrainte saturée (goulot d'étranglement).</li>
+          <li><strong>Badge vert</strong> — solution optimale trouvée.</li>
+          <li><strong>Bandeau ambre</strong> — métriques internes du solveur CPLEX.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Paramètres <button class="help-btn" data-open="help-mip-overlay">? Aide</button></h2>
+
+      <!-- Exemples MIP -->
+      <div class="example-bar">
+        <span class="ex-label">Exemples :</span>
+        <button class="example-btn active" data-ex="mip" data-idx="0" title="Profit A=50, B=40 · 3 contraintes classiques (main d'œuvre, matières, capacité)">🏭 Usine classique</button>
+        <button class="example-btn"        data-ex="mip" data-idx="1" title="Profit A=30, B=50 · Boulangerie : croissants vs pains au chocolat">🥐 Boulangerie</button>
+        <button class="example-btn"        data-ex="mip" data-idx="2" title="Profit A=80, B=60 · Électronique : laptops vs tablettes, marges élevées">💻 Électronique</button>
+      </div>
+
+      <p class="panel-intro">
+        Une entreprise fabrique deux produits <strong>A</strong> et <strong>B</strong>.
+        Chaque unité génère un profit différent et consomme des ressources limitées (main d'œuvre, matières, capacité…).
+        Définissez les profits et ajoutez vos contraintes — CPLEX trouvera la combinaison de production
+        qui <strong>maximise le profit total</strong> sans dépasser aucune limite.
+      </p>
+
+      <!-- Profits -->
+      <div class="grid-2" style="margin-bottom:24px">
+        <label>Profit Produit A (€/unité)
+          <span class="tip" data-tip="Gain en € généré par chaque unité&#10;produite du Produit A.&#10;Coefficient de la fonction objectif.">?</span>
+          <input type="number" id="mip-profit_a" value="50" min="0" step="1"/>
+        </label>
+        <label>Profit Produit B (€/unité)
+          <span class="tip" data-tip="Gain en € généré par chaque unité&#10;produite du Produit B.&#10;Coefficient de la fonction objectif.">?</span>
+          <input type="number" id="mip-profit_b" value="40" min="0" step="1"/>
+        </label>
+      </div>
+
+      <!-- Constructeur de contraintes dynamiques -->
+      <div style="font-size:0.875rem;font-weight:600;margin-bottom:10px;color:#1f2328">
+        Contraintes linéaires
+        <span class="tip" data-tip="Chaque contrainte définit une limite de ressource.&#10;Coeff A·x + Coeff B·y ≤ Max&#10;Ajoutez jusqu'à 8 contraintes.">?</span>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 32px;gap:8px;margin-bottom:6px">
+        <span style="font-size:0.78rem;color:#57606a;font-weight:500">Nom</span>
+        <span style="font-size:0.78rem;color:#57606a;font-weight:500">Coeff A</span>
+        <span style="font-size:0.78rem;color:#57606a;font-weight:500">Coeff B</span>
+        <span style="font-size:0.78rem;color:#57606a;font-weight:500">Max</span>
+        <span></span>
+      </div>
+      <div id="mip-cst-list"></div>
+      <button class="btn-add-cst" id="mip-add-cst">+ Ajouter une contrainte</button>
+
+      <button class="btn-solve" id="mip-btn">Résoudre →</button>
+      <p class="error-msg" id="mip-error">Erreur lors de la résolution. Vérifiez les paramètres.</p>
+    </div>
+
+    <div class="card" id="mip-results" style="display:none">
+      <h2>Résultats <span class="status-badge" id="mip-badge">Optimal</span></h2>
+      <div class="result-grid">
+        <div class="stat"><div class="value" id="mip-res-a">—</div><div class="label">Unités Produit A</div></div>
+        <div class="stat"><div class="value" id="mip-res-b">—</div><div class="label">Unités Produit B</div></div>
+        <div class="stat highlight"><div class="value" id="mip-res-profit">—</div><div class="label">Profit Maximum (€)</div></div>
+      </div>
+
+      <!-- Détails solveur CPLEX -->
+      <div class="solver-detail" id="mip-solver-detail">
+        <div class="sd-item"><span class="sd-label">⏱ Temps</span><span class="sd-value" id="mip-sd-time">—</span></div>
+        <div class="sd-item"><span class="sd-label">△ Gap MIP</span><span class="sd-value" id="mip-sd-gap">—</span></div>
+        <div class="sd-item"><span class="sd-label">🌿 Nœuds</span><span class="sd-value" id="mip-sd-nodes">—</span></div>
+      </div>
+
+      <!-- Barres de contraintes dynamiques -->
+      <div id="mip-constraint-bars" style="margin-top:20px"></div>
+
+      <!-- Région faisable (2 premières contraintes) -->
+      <div style="margin-top:24px">
+        <div style="font-size:0.875rem;font-weight:600;margin-bottom:10px;color:#1f2328">
+          📐 Région faisable &amp; point optimal
+          <span class="tip" data-tip="Zone bleue = combinaisons (x,y) entières&#10;satisfaisant les 2 premières contraintes.&#10;Point rouge ★ = solution optimale.">?</span>
+        </div>
+        <canvas id="mip-canvas" style="display:block;width:100%;border:1px solid #e5e7eb;border-radius:6px;background:#fff"></canvas>
+        <div style="display:flex;gap:18px;margin-top:10px;font-size:0.78rem;color:#57606a;flex-wrap:wrap">
+          <span><span style="display:inline-block;width:12px;height:12px;background:rgba(59,130,212,0.18);border:1px solid #3b82d4;border-radius:2px;vertical-align:middle;margin-right:4px"></span>Région faisable</span>
+          <span><span style="display:inline-block;width:10px;height:10px;background:#3b82d4;border-radius:50%;vertical-align:middle;margin-right:4px"></span>Points entiers valides</span>
+          <span><span style="display:inline-block;width:10px;height:10px;background:#e85050;border-radius:50%;vertical-align:middle;margin-right:4px"></span>Solution optimale ★</span>
+          <span><span style="display:inline-block;width:18px;height:3px;background:#f59e0b;vertical-align:middle;margin-right:4px"></span>Contrainte 1</span>
+          <span><span style="display:inline-block;width:18px;height:3px;background:#7c5cd8;vertical-align:middle;margin-right:4px"></span>Contrainte 2</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /panel-mip -->
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PANNEAU CP
+  ══════════════════════════════════════════════════════════════ -->
+  <div class="tab-panel" id="panel-cp">
+
+    <!-- Modale Help CP -->
+    <div class="overlay" id="help-cp-overlay">
+      <div class="modal">
+        <button class="modal-close" data-close="help-cp-overlay">✕</button>
+        <h3>CP — Comment ça marche ?</h3>
+        <p class="subtitle">Énumération de solutions par MIP avec coupes d'exclusion · IBM CPLEX 22.2</p>
+
+        <h4>Le problème</h4>
+        <p>On cherche des valeurs entières pour N variables dans un domaine <strong>[min, max]</strong>,
+        qui satisfont simultanément un ensemble de <strong>contraintes logiques</strong>.
+        Comme CP Optimizer requiert une licence CPLEX Studio complète, cette édition utilise le
+        moteur MIP de CPLEX Community Edition avec des <strong>coupes d'exclusion itératives</strong>
+        pour énumérer toutes les solutions valides.</p>
+
+        <h4>Formulation</h4>
+        <div class="formula-box">
+          <span class="comment">// Domaines</span><br>
+          X, Y, Z ∈ [min_val .. max_val]<br><br>
+          <span class="comment">// Contraintes (cochées dans le formulaire)</span><br>
+          AllDifferent(X, Y, Z) &nbsp;<span class="comment">← toutes distinctes</span><br>
+          X &gt; Y &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">← relation d'ordre</span><br>
+          X &gt; Z &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">← optionnel</span><br>
+          Y &gt; Z &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment">← optionnel</span>
+        </div>
+
+        <h4>Stratégie d'énumération</h4>
+        <div class="formula-box">
+          <span class="comment">// Pour chaque itération k :</span><br>
+          Résoudre MIP avec contraintes + exclusion des k-1 solutions précédentes<br>
+          Si infaisable → arrêt<br>
+          Sinon → enregistrer solution, ajouter une coupe d'exclusion, relancer
+        </div>
+
+        <h4>Paramètres</h4>
+        <div class="info-grid">
+          <div class="info-card"><div class="ic-title">Domaine [min, max]</div><div class="ic-body">Plage de valeurs entières dans laquelle chaque variable peut prendre une valeur.</div></div>
+          <div class="info-card"><div class="ic-title">AllDifferent</div><div class="ic-body">Encodé via des variables binaires big-M : chaque paire (i,j) a une variable de signe imposant |Vi − Vj| ≥ 1.</div></div>
+          <div class="info-card"><div class="ic-title">Vi &gt; Vj</div><div class="ic-body">Contrainte directe : Vi ≥ Vj + 1 ajoutée au modèle MIP.</div></div>
+          <div class="info-card"><div class="ic-title">Temps solveur</div><div class="ic-body">Temps total cumulé sur toutes les itérations d'énumération.</div></div>
+        </div>
+
+        <h4>Lire les résultats</h4>
+        <ul>
+          <li>Le <strong>compteur bleu</strong> indique combien de solutions valides existent.</li>
+          <li>La <strong>ligne surlignée</strong> est la première solution retournée par le solveur.</li>
+          <li><strong>Badge vert</strong> = au moins une solution existe · <strong>Badge rouge</strong> = aucune solution.</li>
+        </ul>
+
+        <h4>Différence clé avec MIP</h4>
+        <p>Le MIP <em>optimise</em> une valeur (profit, coût). Le CP <em>satisfait</em> des règles — il n'y a pas de meilleure solution, seulement des solutions valides ou non.</p>
+
+        <h4>Différence clé avec l'édition PuLP+OR-Tools</h4>
+        <p>L'édition PuLP utilise OR-Tools CP-SAT (vrai solveur CP). Ici, CPLEX MIP + coupes d'exclusion simule
+        l'énumération — légèrement plus lent sur de grands domaines, mais identique en résultats.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Paramètres <button class="help-btn" data-open="help-cp-overlay">? Aide</button></h2>
+
+      <!-- Exemples CP -->
+      <div class="example-bar">
+        <span class="ex-label">Exemples :</span>
+        <button class="example-btn active" data-ex="cp" data-idx="0" title="3 variables dans [1..3] · AllDifferent + X>Y — 2 solutions">🔢 3 vars [1..3]</button>
+        <button class="example-btn"        data-ex="cp" data-idx="1" title="4 variables dans [1..4] · AllDifferent + X>Y + X>Z — plus de solutions">🔣 4 vars [1..4]</button>
+        <button class="example-btn"        data-ex="cp" data-idx="2" title="4 variables dans [0..3] · AllDifferent — domaine avec zéro inclus">🧮 4 vars [0..3]</button>
+      </div>
+
+      <p class="panel-intro">
+        On cherche toutes les façons d'affecter des valeurs entières à <strong>N variables</strong>
+        dans un domaine <strong>[min, max]</strong>, en respectant des contraintes logiques
+        (toutes distinctes, relations d'ordre).
+        Il n'y a pas de fonction à optimiser — CPLEX énumère
+        <strong>toutes les solutions valides</strong> via des coupes d'exclusion itératives.
+      </p>
+
+      <!-- Nombre de variables + domaine -->
+      <div class="nvar-row">
+        <label>Nombre de variables
+          <span class="tip" data-tip="Choisissez entre 2 et 6 variables entières.&#10;Les paires d'ordre disponibles sont&#10;générées automatiquement.">?</span>
+          <input type="number" id="cp-n-vars" value="3" min="2" max="6" step="1"/>
+        </label>
+        <span class="nvar-sep">|</span>
+        <label>Domaine min
+          <span class="tip" data-tip="Borne inférieure commune à toutes les variables.">?</span>
+          <input type="number" id="cp-min" value="1" min="0" step="1"/>
+        </label>
+        <label>Domaine max
+          <span class="tip" data-tip="Borne supérieure commune à toutes les variables.">?</span>
+          <input type="number" id="cp-max" value="3" min="1" step="1"/>
+        </label>
+      </div>
+
+      <!-- Contraintes générées dynamiquement -->
+      <div style="margin-bottom:24px">
+        <div style="font-size:0.875rem;font-weight:500;margin-bottom:10px">Contraintes actives</div>
+        <div class="check-group" id="cp-constraints-list"></div>
+      </div>
+
+      <button class="btn-solve" id="cp-btn">Résoudre →</button>
+      <p class="error-msg" id="cp-error">Erreur lors de la résolution. Vérifiez les paramètres.</p>
+    </div>
+
+    <div class="card" id="cp-results" style="display:none">
+      <h2>Résultats <span class="status-badge" id="cp-badge">Feasible</span></h2>
+
+      <div class="cp-summary">
+        <div>
+          <div class="cp-count" id="cp-count">0</div>
+          <div class="cp-count-label">solutions valides trouvées</div>
+        </div>
+        <div style="color:#57606a;font-size:0.875rem;line-height:1.6">
+          CPLEX MIP + coupes d'exclusion itératives —<br>
+          toutes les affectations satisfaisant les contraintes.
+        </div>
+      </div>
+
+      <!-- Détails solveur CPLEX -->
+      <div class="solver-detail" id="cp-solver-detail" style="margin-bottom:16px">
+        <div class="sd-item"><span class="sd-label">⏱ Temps total</span><span class="sd-value" id="cp-sd-time">—</span></div>
+      </div>
+
+      <table class="solutions-table" id="cp-table">
+        <thead id="cp-thead">
+          <tr><th>#</th><th>V0</th><th>V1</th><th>V2</th></tr>
+        </thead>
+        <tbody id="cp-tbody"></tbody>
+      </table>
+    </div>
+
+  </div><!-- /panel-cp -->
+
+  <!-- ═══════════════════════════════════ ONGLET TRANSPORT ═════════════════ -->
+  <div class="tab-panel" id="panel-tr">
+
+    <!-- Modale aide Transport -->
+    <div class="overlay" id="help-tr-overlay">
+      <div class="modal">
+        <button class="modal-close" data-close="help-tr-overlay">✕</button>
+        <h3>Transport — Comment ça marche ?</h3>
+        <p class="subtitle">Problème de transport · Minimisation de coût · IBM CPLEX 22.2</p>
+
+        <h4>Le problème</h4>
+        <p>On dispose de <strong>3 entrepôts</strong> (sources) qui possèdent chacun un stock de marchandises, et de <strong>3 clients</strong> (destinations) qui expriment chacun une demande. Chaque route source → destination a un <strong>coût unitaire</strong> différent. L'objectif est de satisfaire toutes les demandes au <strong>coût de transport total minimum</strong>.</p>
+
+        <h4>Formulation mathématique</h4>
+        <div class="formula-box">
+          <span class="comment">// Objectif — minimiser</span><br>
+          Min &nbsp;∑<sub>i,j</sub> c<sub>ij</sub> · x<sub>ij</sub><br><br>
+          <span class="comment">// Contraintes d'offre (ne pas dépasser le stock)</span><br>
+          ∑<sub>j</sub> x<sub>ij</sub> ≤ Offre<sub>i</sub> &nbsp; ∀ i<br><br>
+          <span class="comment">// Contraintes de demande (satisfaire chaque client)</span><br>
+          ∑<sub>i</sub> x<sub>ij</sub> ≥ Demande<sub>j</sub> &nbsp; ∀ j<br><br>
+          x<sub>ij</sub> ∈ ℤ⁺ &nbsp;<span class="comment">(entiers positifs)</span>
+        </div>
+
+        <h4>Variables du formulaire</h4>
+        <div class="info-grid">
+          <div class="info-card"><div class="ic-title">Offre (stock)</div><div class="ic-body">Quantité maximale disponible dans chaque entrepôt source.</div></div>
+          <div class="info-card"><div class="ic-title">Demande</div><div class="ic-body">Quantité requise par chaque client destination. Doit être satisfaite.</div></div>
+          <div class="info-card"><div class="ic-title">Matrice de coûts</div><div class="ic-body">Coût unitaire (€/unité) pour acheminer des marchandises d'un entrepôt vers un client.</div></div>
+          <div class="info-card"><div class="ic-title">Nœuds CPLEX</div><div class="ic-body">Nœuds branch-and-bound explorés. Le problème de transport a souvent des solutions entières naturelles (matrice totalement unimodulaire).</div></div>
+        </div>
+
+        <h4>Lire les résultats</h4>
+        <ul>
+          <li>Le tableau des <strong>flux</strong> montre combien d'unités transitent sur chaque route.</li>
+          <li>La <strong>barre de stock</strong> indique le taux d'utilisation de chaque entrepôt (rouge = épuisé).</li>
+          <li>La <strong>barre de demande</strong> confirme que chaque client est servi (vert = demande satisfaite).</li>
+          <li><strong>Coût total</strong> = somme pondérée des flux par les coûts unitaires.</li>
+          <li>Le <strong>bandeau ambre</strong> expose les métriques internes de CPLEX.</li>
+        </ul>
+
+        <h4>Différence clé avec MIP Profit</h4>
+        <p>Ici on <em>minimise</em> (coûts) au lieu de maximiser (profit), et on gère une matrice de variables au lieu de 2 variables scalaires. La structure mathématique reste linéaire en nombres entiers.</p>
+      </div>
+    </div>
+
+    <!-- Formulaire Transport -->
+    <div class="card">
+      <h2>Paramètres <button class="help-btn" data-open="help-tr-overlay">? Aide</button></h2>
+
+      <!-- Exemples Transport -->
+      <div class="example-bar">
+        <span class="ex-label">Exemples :</span>
+        <button class="example-btn active" data-ex="tr" data-idx="0" title="Offre = Demande (30+40+50 = 25+35+40+20) · coûts classiques">⚖️ Cas équilibré</button>
+        <button class="example-btn"        data-ex="tr" data-idx="1" title="Fortes disparités de coûts — quelques routes très bon marché">🚀 Livraison express</button>
+        <button class="example-btn"        data-ex="tr" data-idx="2" title="Offre excédentaire · coûts hétérogènes selon les régions">🗺️ Distribution régionale</button>
+      </div>
+
+      <p class="panel-intro">
+        Trois entrepôts disposent chacun d'un stock, trois clients expriment chacun une demande.
+        Chaque route a un coût unitaire différent.
+        CPLEX détermine les <strong>flux à expédier sur chaque route</strong>
+        pour satisfaire toutes les demandes au <strong>coût de transport total minimum</strong>.
+      </p>
+
+      <!-- Offres & Demandes -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px">
+
+        <div>
+          <div style="font-size:0.875rem;font-weight:600;margin-bottom:10px;color:#1f2328">
+            📦 Entrepôts (sources)
+            <span class="tip" data-tip="Chaque entrepôt possède un stock.&#10;Il ne peut pas expédier plus que&#10;son offre disponible.">?</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label>Entrepôt A — Offre<span>unités dispo</span><input type="number" id="tr-s0" value="30" min="0" step="1"/></label>
+            <label>Entrepôt B — Offre<span>unités dispo</span><input type="number" id="tr-s1" value="40" min="0" step="1"/></label>
+            <label>Entrepôt C — Offre<span>unités dispo</span><input type="number" id="tr-s2" value="50" min="0" step="1"/></label>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:0.875rem;font-weight:600;margin-bottom:10px;color:#1f2328">
+            🏬 Clients (destinations)
+            <span class="tip" data-tip="Chaque client a une demande.&#10;Le solveur doit satisfaire&#10;au moins cette quantité.">?</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label>Client X — Demande<span>unités requises</span><input type="number" id="tr-d0" value="25" min="0" step="1"/></label>
+            <label>Client Y — Demande<span>unités requises</span><input type="number" id="tr-d1" value="35" min="0" step="1"/></label>
+            <label>Client Z — Demande<span>unités requises</span><input type="number" id="tr-d2" value="40" min="0" step="1"/></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Matrice de coûts -->
+      <div style="margin-bottom:24px">
+        <div style="font-size:0.875rem;font-weight:600;margin-bottom:10px;color:#1f2328">
+          💰 Coûts unitaires (€/unité)
+          <span class="tip" data-tip="Coût d'expédition d'une unité&#10;de chaque entrepôt vers chaque client.&#10;Ligne = source · Colonne = destination.">?</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table id="tr-cost-table" style="border-collapse:collapse;font-size:0.875rem;min-width:340px">
+            <thead>
+              <tr>
+                <th style="padding:6px 12px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500"></th>
+                <th style="padding:6px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Client X</th>
+                <th style="padding:6px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Client Y</th>
+                <th style="padding:6px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Client Z</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:6px 12px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500">Entrepôt A</td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c00" value="2" min="0" step="1" style="width:70px;text-align:center"/></td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c01" value="3" min="0" step="1" style="width:70px;text-align:center"/></td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c02" value="1" min="0" step="1" style="width:70px;text-align:center"/></td>
+              </tr>
+              <tr>
+                <td style="padding:6px 12px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500">Entrepôt B</td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c10" value="5" min="0" step="1" style="width:70px;text-align:center"/></td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c11" value="4" min="0" step="1" style="width:70px;text-align:center"/></td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c12" value="8" min="0" step="1" style="width:70px;text-align:center"/></td>
+              </tr>
+              <tr>
+                <td style="padding:6px 12px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500">Entrepôt C</td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c20" value="5" min="0" step="1" style="width:70px;text-align:center"/></td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c21" value="6" min="0" step="1" style="width:70px;text-align:center"/></td>
+                <td style="padding:4px 8px;border:1px solid #e5e7eb"><input type="number" class="tr-cost" id="c22" value="8" min="0" step="1" style="width:70px;text-align:center"/></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <button class="btn-solve" id="tr-btn">Résoudre →</button>
+      <p class="error-msg" id="tr-error">Erreur lors de la résolution. Vérifiez les paramètres.</p>
+    </div>
+
+    <!-- Résultats Transport -->
+    <div class="card" id="tr-results" style="display:none">
+      <h2>Résultats <span class="status-badge" id="tr-badge">Optimal</span></h2>
+
+      <div class="result-grid" style="grid-template-columns:1fr 1fr">
+        <div class="stat highlight">
+          <div class="value" id="tr-total-cost">—</div>
+          <div class="label">Coût Total Minimum (€)</div>
+        </div>
+        <div class="stat">
+          <div class="value" id="tr-routes-count">—</div>
+          <div class="label">Routes actives (flux > 0)</div>
+        </div>
+      </div>
+
+      <!-- Détails solveur CPLEX -->
+      <div class="solver-detail" id="tr-solver-detail">
+        <div class="sd-item"><span class="sd-label">⏱ Temps</span><span class="sd-value" id="tr-sd-time">—</span></div>
+        <div class="sd-item"><span class="sd-label">🌿 Nœuds</span><span class="sd-value" id="tr-sd-nodes">—</span></div>
+      </div>
+
+      <!-- Tableau des flux -->
+      <div style="font-size:0.875rem;font-weight:600;margin:18px 0 10px;color:#1f2328">📋 Matrice des flux (unités transportées)</div>
+      <div style="overflow-x:auto;margin-bottom:20px">
+        <table id="tr-flow-table" style="border-collapse:collapse;font-size:0.875rem;min-width:340px;width:100%">
+          <thead>
+            <tr>
+              <th style="padding:8px 12px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500"></th>
+              <th style="padding:8px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Client X</th>
+              <th style="padding:8px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Client Y</th>
+              <th style="padding:8px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Client Z</th>
+              <th style="padding:8px 14px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500;text-align:center">Total expédié</th>
+            </tr>
+          </thead>
+          <tbody id="tr-flow-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Barres d'utilisation sources -->
+      <div style="font-size:0.875rem;font-weight:600;margin-bottom:10px;color:#1f2328">📦 Utilisation des stocks</div>
+      <div id="tr-supply-bars"></div>
+
+      <!-- Barres de satisfaction demandes -->
+      <div style="font-size:0.875rem;font-weight:600;margin:18px 0 10px;color:#1f2328">🏬 Satisfaction des demandes</div>
+      <div id="tr-demand-bars"></div>
+    </div>
+
+  </div><!-- /panel-tr -->
+
+</div><!-- /container -->
+
+<script>
+  /* ── Onglets ──────────────────────────────────────────────────── */
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  /* ── Modales Help ─────────────────────────────────────────────── */
+  document.querySelectorAll("[data-open]").forEach(btn => {
+    btn.addEventListener("click", () =>
+      document.getElementById(btn.dataset.open).classList.add("open"));
+  });
+  document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.addEventListener("click", () =>
+      document.getElementById(btn.dataset.close).classList.remove("open"));
+  });
+  document.querySelectorAll(".overlay").forEach(ov => {
+    ov.addEventListener("click", e => {
+      if (e.target === ov) ov.classList.remove("open");
+    });
+  });
+
+  /* ── MIP — constructeur de contraintes ───────────────────────── */
+  let mipCstCount = 0;
+  const CST_DEFAULTS = [
+    { name: "Main d'œuvre",      ca: 3, cb: 2, rhs: 20 },
+    { name: "Matières premières", ca: 4, cb: 1, rhs: 15 },
+  ];
+
+  function addMipConstraint(name, ca, cb, rhs) {
+    const list = document.getElementById("mip-cst-list");
+    if (list.children.length >= 8) return;
+    const id = ++mipCstCount;
+    const row = document.createElement("div");
+    row.className = "cst-row";
+    row.dataset.id = id;
+    row.innerHTML = `
+      <label><input type="text"   class="cst-name" value="${name ?? ''}"   placeholder="ex: Énergie"
+        style="padding:9px 12px;border:1px solid #d0d7de;border-radius:6px;font-size:0.95rem;width:100%;transition:border-color .15s"
+        onfocus="this.style.borderColor='#3b82d4'" onblur="this.style.borderColor='#d0d7de'"/></label>
+      <label><input type="number" class="cst-ca"   value="${ca  ?? 1}"   min="0" step="0.5"/></label>
+      <label><input type="number" class="cst-cb"   value="${cb  ?? 1}"   min="0" step="0.5"/></label>
+      <label><input type="number" class="cst-rhs"  value="${rhs ?? 10}"  min="0" step="1"/></label>
+      <button class="btn-remove" title="Supprimer" onclick="removeMipCst(this)">✕</button>`;
+    list.appendChild(row);
+    updateRemoveButtons();
+  }
+
+  function removeMipCst(btn) {
+    btn.closest(".cst-row").remove();
+    updateRemoveButtons();
+  }
+
+  function updateRemoveButtons() {
+    const rows = document.querySelectorAll("#mip-cst-list .cst-row");
+    rows.forEach(r => r.querySelector(".btn-remove").disabled = rows.length <= 1);
+  }
+
+  function getMipConstraints() {
+    return Array.from(document.querySelectorAll("#mip-cst-list .cst-row")).map(r => ({
+      name:    r.querySelector(".cst-name").value.trim() || "Contrainte",
+      coeff_a: parseFloat(r.querySelector(".cst-ca").value)  || 0,
+      coeff_b: parseFloat(r.querySelector(".cst-cb").value)  || 0,
+      rhs:     parseFloat(r.querySelector(".cst-rhs").value) || 0,
+    }));
+  }
+
+  document.getElementById("mip-add-cst").addEventListener("click", () => addMipConstraint());
+
+  /* ── MIP — solveur ────────────────────────────────────────────── */
+  document.getElementById("mip-btn").addEventListener("click", async () => {
+    const btn = document.getElementById("mip-btn");
+    const err = document.getElementById("mip-error");
+    err.style.display = "none";
+    btn.textContent = "Calcul en cours…"; btn.disabled = true;
+
+    const constraints = getMipConstraints();
+    const payload = {
+      profit_a:    parseFloat(document.getElementById("mip-profit_a").value),
+      profit_b:    parseFloat(document.getElementById("mip-profit_b").value),
+      constraints,
+    };
+
+    try {
+      const res  = await fetch("/solve", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la résolution. Vérifiez les paramètres.");
+
+      document.getElementById("mip-results").style.display = "block";
+      document.getElementById("mip-res-a").textContent      = data.produit_a ?? "—";
+      document.getElementById("mip-res-b").textContent      = data.produit_b ?? "—";
+      document.getElementById("mip-res-profit").textContent = data.profit !== null ? data.profit.toFixed(0) + " €" : "—";
+
+      const badge = document.getElementById("mip-badge");
+      if (data.status === 1) { badge.textContent = "✓ Solution optimale"; badge.className = "status-badge"; }
+      else                   { badge.textContent = "⚠ Infaisable";         badge.className = "status-badge error"; }
+
+      // Détails solveur
+      document.getElementById("mip-sd-time").textContent  = data.solve_time_ms + " ms";
+      document.getElementById("mip-sd-gap").textContent   = data.mip_gap !== null ? data.mip_gap + "%" : "—";
+      document.getElementById("mip-sd-nodes").textContent = data.nodes;
+
+      // Barres dynamiques
+      const barsEl = document.getElementById("mip-constraint-bars");
+      barsEl.innerHTML = "";
+      constraints.forEach((c, i) => {
+        const used = data.used[i] ?? 0;
+        const pct  = c.rhs > 0 ? Math.min((used / c.rhs) * 100, 100) : 0;
+        const full = pct >= 100;
+        barsEl.innerHTML += `
+          <div class="constraint">
+            <div class="constraint-header">
+              <span class="name">${c.name}</span>
+              <span class="numbers" style="color:#57606a">${used.toFixed(1)} / ${c.rhs}</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill${full ? " full" : ""}" style="width:${pct}%"></div></div>
+          </div>`;
+      });
+
+      // Graphe (2 premières contraintes)
+      if (constraints.length >= 1) {
+        const c1 = constraints[0], c2 = constraints[1] ?? { coeff_a:0, coeff_b:0, rhs:1e9 };
+        drawFeasibleRegion({
+          mo_a: c1.coeff_a, mo_b: c1.coeff_b, mo_max: c1.rhs,
+          mp_a: c2.coeff_a, mp_b: c2.coeff_b, mp_max: c2.rhs,
+        }, data);
+      }
+    } catch(e) { err.textContent = e.message; err.style.display = "block"; }
+
+    btn.textContent = "Résoudre →"; btn.disabled = false;
+  });
+
+  /* ── Graphe région faisable (Canvas) ─────────────────────────── */
+  function drawFeasibleRegion(p, result) {
+    const canvas = document.getElementById("mip-canvas");
+    const moA = +p.mo_a, moB = +p.mo_b, moMax = +p.mo_max;
+    const mpA = +p.mp_a, mpB = +p.mp_b, mpMax = +p.mp_max;
+    const optX = result.produit_a ?? 0;
+    const optY = result.produit_b ?? 0;
+
+    const xMaxFeas = Math.max(moA > 0 ? moMax / moA : 0, mpA > 0 ? mpMax / mpA : 0);
+    const yMaxFeas = Math.max(moB > 0 ? moMax / moB : 0, mpB > 0 ? mpMax / mpB : 0);
+    const axisXMax = Math.ceil(xMaxFeas * 1.15) || 10;
+    const axisYMax = Math.ceil(yMaxFeas * 1.15) || 10;
+
+    const W = canvas.offsetWidth || 600;
+    const H = Math.round(W * 0.62);
+    canvas.width  = W * 2;
+    canvas.height = H * 2;
+    canvas.style.height = H + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.scale(2, 2);
+
+    const PAD = { top: 18, right: 18, bottom: 44, left: 48 };
+    const pw = W - PAD.left - PAD.right;
+    const ph = H - PAD.top  - PAD.bottom;
+
+    const cx = x => PAD.left + (x / axisXMax) * pw;
+    const cy = y => PAD.top  + ph - (y / axisYMax) * ph;
+
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.strokeStyle = "#f0f1f3";
+    ctx.lineWidth   = 1;
+    const xTick = niceStep(axisXMax);
+    const yTick = niceStep(axisYMax);
+    for (let x = xTick; x <= axisXMax; x += xTick) {
+      ctx.beginPath(); ctx.moveTo(cx(x), PAD.top); ctx.lineTo(cx(x), PAD.top + ph); ctx.stroke();
+    }
+    for (let y = yTick; y <= axisYMax; y += yTick) {
+      ctx.beginPath(); ctx.moveTo(PAD.left, cy(y)); ctx.lineTo(PAD.left + pw, cy(y)); ctx.stroke();
+    }
+
+    const vertices = feasibleVertices(moA, moB, moMax, mpA, mpB, mpMax, axisXMax, axisYMax);
+    if (vertices.length >= 3) {
+      ctx.beginPath();
+      ctx.moveTo(cx(vertices[0][0]), cy(vertices[0][1]));
+      for (let i = 1; i < vertices.length; i++)
+        ctx.lineTo(cx(vertices[i][0]), cy(vertices[i][1]));
+      ctx.closePath();
+      ctx.fillStyle   = "rgba(59,130,212,0.13)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(59,130,212,0.5)";
+      ctx.lineWidth   = 1.5;
+      ctx.stroke();
+    }
+
+    function drawConstraintLine(a, b, rhs, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth   = 1.8;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      let pts = [];
+      if (b !== 0) {
+        pts.push([0, rhs / b], [axisXMax, (rhs - a * axisXMax) / b]);
+      } else if (a !== 0) {
+        const xK = rhs / a;
+        pts.push([xK, 0], [xK, axisYMax]);
+      }
+      pts = pts.filter(([x, y]) => x >= -0.01 && y >= -0.01 && x <= axisXMax * 1.01 && y <= axisYMax * 1.01);
+      if (pts.length >= 2) {
+        ctx.moveTo(cx(pts[0][0]), cy(pts[0][1]));
+        ctx.lineTo(cx(pts[1][0]), cy(pts[1][1]));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    drawConstraintLine(moA, moB, moMax, "#f59e0b");
+    drawConstraintLine(mpA, mpB, mpMax, "#7c5cd8");
+
+    ctx.fillStyle = "rgba(59,130,212,0.65)";
+    const R = Math.max(2, Math.min(4, pw / (axisXMax * 5)));
+    for (let xi = 0; xi <= axisXMax; xi++) {
+      for (let yi = 0; yi <= axisYMax; yi++) {
+        if (moA * xi + moB * yi <= moMax + 1e-9 && mpA * xi + mpB * yi <= mpMax + 1e-9) {
+          ctx.beginPath();
+          ctx.arc(cx(xi), cy(yi), R, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    if (result.status === 1) {
+      const ox = cx(optX), oy = cy(optY);
+      ctx.beginPath(); ctx.arc(ox, oy, R + 6, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(232,80,80,0.15)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(ox, oy, R + 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#e85050"; ctx.fill();
+      ctx.font = `bold ${Math.max(11, R * 4)}px system-ui`;
+      ctx.fillStyle = "#e85050"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(`★ (${optX}, ${optY})`, ox + 8, oy - 4);
+    }
+
+    ctx.strokeStyle = "#1f2328"; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(PAD.left, PAD.top + ph); ctx.lineTo(PAD.left + pw + 10, PAD.top + ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PAD.left + pw + 10, PAD.top + ph - 4); ctx.lineTo(PAD.left + pw + 16, PAD.top + ph); ctx.lineTo(PAD.left + pw + 10, PAD.top + ph + 4); ctx.fillStyle = "#1f2328"; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(PAD.left, PAD.top + ph); ctx.lineTo(PAD.left, PAD.top - 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PAD.left - 4, PAD.top - 10); ctx.lineTo(PAD.left, PAD.top - 16); ctx.lineTo(PAD.left + 4, PAD.top - 10); ctx.fill();
+
+    ctx.font = "11px system-ui"; ctx.fillStyle = "#57606a";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let x = xTick; x <= axisXMax - xTick * 0.3; x += xTick)
+      ctx.fillText(x, cx(x), PAD.top + ph + 6);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let y = yTick; y <= axisYMax - yTick * 0.3; y += yTick)
+      ctx.fillText(y, PAD.left - 6, cy(y));
+    ctx.font = "bold 11px system-ui"; ctx.fillStyle = "#1f2328";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("Produit A (x)", PAD.left + pw / 2, PAD.top + ph + 22);
+    ctx.save();
+    ctx.translate(14, PAD.top + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("Produit B (y)", 0, 0);
+    ctx.restore();
+  }
+
+  function feasibleVertices(moA, moB, moMax, mpA, mpB, mpMax, xMax, yMax) {
+    const pts = [[0, 0]];
+    if (moA > 0) pts.push([moMax / moA, 0]);
+    if (moB > 0) pts.push([0, moMax / moB]);
+    if (mpA > 0) pts.push([mpMax / mpA, 0]);
+    if (mpB > 0) pts.push([0, mpMax / mpB]);
+    const det = moA * mpB - mpA * moB;
+    if (Math.abs(det) > 1e-9) {
+      pts.push([(moMax * mpB - mpMax * moB) / det, (moA * mpMax - mpA * moMax) / det]);
+    }
+    const feasible = pts.filter(([x, y]) =>
+      x >= -1e-6 && y >= -1e-6 &&
+      moA * x + moB * y <= moMax + 1e-6 &&
+      mpA * x + mpB * y <= mpMax + 1e-6
+    );
+    if (feasible.length < 2) return feasible;
+    const cx0 = feasible.reduce((s, p) => s + p[0], 0) / feasible.length;
+    const cy0 = feasible.reduce((s, p) => s + p[1], 0) / feasible.length;
+    return feasible.slice().sort((a, b) =>
+      Math.atan2(a[1] - cy0, a[0] - cx0) - Math.atan2(b[1] - cy0, b[0] - cx0)
+    );
+  }
+
+  function niceStep(maxVal) {
+    const raw = maxVal / 6;
+    const exp = Math.floor(Math.log10(raw));
+    const base = Math.pow(10, exp);
+    const norm = raw / base;
+    return (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * base;
+  }
+
+  /* ── CP — constructeur de contraintes ────────────────────────── */
+  const VAR_NAMES = ["V0","V1","V2","V3","V4","V5"];
+
+  function buildCpConstraintUI() {
+    const n    = Math.max(2, Math.min(6, parseInt(document.getElementById("cp-n-vars").value) || 3));
+    const list = document.getElementById("cp-constraints-list");
+    list.innerHTML = "";
+
+    const adRow = document.createElement("label");
+    adRow.className = "check-row";
+    adRow.innerHTML = `<input type="checkbox" id="cp-all-diff" checked/>
+      <code>AllDifferent(${VAR_NAMES.slice(0,n).join(", ")})</code> — toutes distinctes
+      <span class="tip" data-tip="Contrainte globale : toutes les variables&#10;doivent avoir des valeurs distinctes.">?</span>`;
+    list.appendChild(adRow);
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const row = document.createElement("label");
+        row.className = "check-row";
+        const checked = (i === 0 && j === 1) ? "checked" : "";
+        row.innerHTML = `<input type="checkbox" class="cp-order-pair" data-i="${i}" data-j="${j}" ${checked}/>
+          <code>${VAR_NAMES[i]} &gt; ${VAR_NAMES[j]}</code>
+          — ${VAR_NAMES[i]} strictement supérieur à ${VAR_NAMES[j]}
+          <span class="tip" data-tip="${VAR_NAMES[i]} doit être strictement plus grand que ${VAR_NAMES[j]}.">?</span>`;
+        list.appendChild(row);
+      }
+    }
+  }
+
+  document.getElementById("cp-n-vars").addEventListener("input", buildCpConstraintUI);
+  buildCpConstraintUI();
+
+  /* ── CP — solveur ─────────────────────────────────────────────── */
+  document.getElementById("cp-btn").addEventListener("click", async () => {
+    const btn = document.getElementById("cp-btn");
+    const err = document.getElementById("cp-error");
+    err.style.display = "none";
+    btn.textContent = "Calcul en cours…"; btn.disabled = true;
+
+    const n = Math.max(2, Math.min(6, parseInt(document.getElementById("cp-n-vars").value) || 3));
+    const order_pairs = Array.from(document.querySelectorAll(".cp-order-pair:checked"))
+      .map(cb => [parseInt(cb.dataset.i), parseInt(cb.dataset.j)]);
+
+    const payload = {
+      n_vars:      n,
+      min_val:     parseInt(document.getElementById("cp-min").value),
+      max_val:     parseInt(document.getElementById("cp-max").value),
+      all_diff:    document.getElementById("cp-all-diff").checked,
+      order_pairs,
+    };
+
+    try {
+      const res  = await fetch("/solve-cp", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la résolution. Vérifiez les paramètres.");
+
+      document.getElementById("cp-results").style.display = "block";
+      document.getElementById("cp-count").textContent = data.count;
+
+      const badge = document.getElementById("cp-badge");
+      if (data.status === "FEASIBLE") { badge.textContent = "✓ " + data.count + " solution(s)"; badge.className = "status-badge"; }
+      else                            { badge.textContent = "✗ Infaisable";                       badge.className = "status-badge error"; }
+
+      document.getElementById("cp-sd-time").textContent = data.solve_time_ms + " ms";
+
+      const thead = document.getElementById("cp-thead");
+      const nv    = data.n_vars ?? n;
+      thead.innerHTML = "<tr><th>#</th>" +
+        Array.from({length: nv}, (_, i) => `<th>${VAR_NAMES[i]}</th>`).join("") +
+        "</tr>";
+
+      const tbody = document.getElementById("cp-tbody");
+      tbody.innerHTML = "";
+      data.solutions.forEach((sol, i) => {
+        const tr = document.createElement("tr");
+        if (i === 0) tr.className = "first-row";
+        tr.innerHTML = `<td>${i + 1}</td>` + sol.map(v => `<td>${v}</td>`).join("");
+        tbody.appendChild(tr);
+      });
+
+      if (data.count === 0) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td colspan="${nv + 1}" style="color:#57606a;font-style:italic">Aucune solution ne satisfait ces contraintes.</td>`;
+        tbody.appendChild(tr);
+      }
+    } catch(e) { err.textContent = e.message; err.style.display = "block"; }
+
+    btn.textContent = "Résoudre →"; btn.disabled = false;
+  });
+
+  /* ── TRANSPORT ────────────────────────────────────────────────── */
+  document.getElementById("tr-btn").addEventListener("click", async () => {
+    const btn = document.getElementById("tr-btn");
+    const err = document.getElementById("tr-error");
+    err.style.display = "none";
+    btn.textContent = "Calcul en cours\u2026"; btn.disabled = true;
+
+    const srcNames  = ["Entrepôt A", "Entrepôt B", "Entrepôt C"];
+    const destNames = ["Client X", "Client Y", "Client Z"];
+
+    const sources = [
+      { name: "A", supply: parseInt(document.getElementById("tr-s0").value) },
+      { name: "B", supply: parseInt(document.getElementById("tr-s1").value) },
+      { name: "C", supply: parseInt(document.getElementById("tr-s2").value) },
+    ];
+    const destinations = [
+      { name: "X", demand: parseInt(document.getElementById("tr-d0").value) },
+      { name: "Y", demand: parseInt(document.getElementById("tr-d1").value) },
+      { name: "Z", demand: parseInt(document.getElementById("tr-d2").value) },
+    ];
+    const costs = [
+      [+document.getElementById("c00").value, +document.getElementById("c01").value, +document.getElementById("c02").value],
+      [+document.getElementById("c10").value, +document.getElementById("c11").value, +document.getElementById("c12").value],
+      [+document.getElementById("c20").value, +document.getElementById("c21").value, +document.getElementById("c22").value],
+    ];
+
+    try {
+      const res  = await fetch("/solve-transport", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sources, destinations, costs }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la résolution. Vérifiez les paramètres.");
+
+      document.getElementById("tr-results").style.display = "block";
+
+      const badge = document.getElementById("tr-badge");
+      if (data.status === 1) { badge.textContent = "\u2713 Solution optimale"; badge.className = "status-badge"; }
+      else                   { badge.textContent = "\u26a0 Infaisable";         badge.className = "status-badge error"; }
+
+      document.getElementById("tr-total-cost").textContent   = data.total_cost + " \u20ac";
+      const activeRoutes = data.flows.flat().filter(v => v > 0).length;
+      document.getElementById("tr-routes-count").textContent = activeRoutes;
+
+      // Détails solveur
+      document.getElementById("tr-sd-time").textContent  = data.solve_time_ms + " ms";
+      document.getElementById("tr-sd-nodes").textContent = data.nodes;
+
+      // Tableau des flux
+      const tbody = document.getElementById("tr-flow-tbody");
+      tbody.innerHTML = "";
+      data.flows.forEach((row, i) => {
+        const total = row.reduce((a, b) => a + b, 0);
+        const cells = row.map((v, j) => {
+          const bg = v > 0 ? "background:#eff6ff;" : "";
+          const fw = v > 0 ? "font-weight:600" : "font-weight:400";
+          const txt = v > 0 ? `${v} <small style="color:#57606a">(${costs[i][j]}\u20ac)</small>` : "\u2014";
+          return `<td style="padding:8px 14px;border:1px solid #e5e7eb;text-align:center;${bg}${fw}">${txt}</td>`;
+        }).join("");
+        tbody.innerHTML += `<tr>
+          <td style="padding:8px 12px;background:#f7f8fa;border:1px solid #e5e7eb;font-weight:500">${srcNames[i]}</td>
+          ${cells}
+          <td style="padding:8px 14px;border:1px solid #e5e7eb;text-align:center;font-weight:600">${total}</td>
+        </tr>`;
+      });
+
+      function makeBar(containerId, items, usedArr, maxArr, unit) {
+        const el = document.getElementById(containerId);
+        el.innerHTML = "";
+        items.forEach((item, i) => {
+          const used = usedArr[i], max = maxArr[i];
+          const pct  = max > 0 ? Math.min((used / max) * 100, 100) : 0;
+          const full = pct >= 100;
+          el.innerHTML += `
+            <div class="constraint" style="margin-bottom:14px">
+              <div class="constraint-header">
+                <span class="name">${item}</span>
+                <span class="numbers" style="color:#57606a">${used} / ${max} ${unit}</span>
+              </div>
+              <div class="bar-bg">
+                <div class="bar-fill${full ? " full" : ""}" style="width:${pct}%"></div>
+              </div>
+            </div>`;
+        });
+      }
+
+      makeBar("tr-supply-bars",  srcNames,  data.source_used,   sources.map(s => s.supply),     "unités");
+      makeBar("tr-demand-bars",  destNames, data.dest_received, destinations.map(d => d.demand), "unités");
+
+    } catch(e) { err.textContent = e.message; err.style.display = "block"; }
+
+    btn.textContent = "Résoudre \u2192"; btn.disabled = false;
+  });
+
+  /* ── Exemples prédéfinis ──────────────────────────────────────── */
+  const EXAMPLES = {
+    mip: [
+      {
+        label: "Usine classique",
+        profit_a: 50, profit_b: 40,
+        constraints: [
+          { name: "Main d'œuvre",      ca: 3, cb: 2, rhs: 20 },
+          { name: "Matières premières", ca: 4, cb: 1, rhs: 15 },
+        ],
+      },
+      {
+        label: "Boulangerie",
+        profit_a: 30, profit_b: 45,
+        constraints: [
+          { name: "Farine",    ca: 2, cb: 4, rhs: 36 },
+          { name: "Four",      ca: 3, cb: 2, rhs: 24 },
+          { name: "Personnel", ca: 1, cb: 2, rhs: 18 },
+        ],
+      },
+      {
+        label: "Électronique",
+        profit_a: 120, profit_b: 80,
+        constraints: [
+          { name: "Composants", ca: 5, cb: 3, rhs: 45 },
+          { name: "Assemblage", ca: 2, cb: 4, rhs: 32 },
+          { name: "Test",       ca: 1, cb: 2, rhs: 16 },
+        ],
+      },
+    ],
+    cp: [
+      { label: "3 vars [1..3]", n_vars: 3, min_val: 1, max_val: 3, all_diff: true,  order_pairs: [[0,1]] },
+      { label: "4 vars [1..4]", n_vars: 4, min_val: 1, max_val: 4, all_diff: true,  order_pairs: [[0,1],[2,3]] },
+      { label: "4 vars [0..3]", n_vars: 4, min_val: 0, max_val: 3, all_diff: true,  order_pairs: [[0,2]] },
+    ],
+    tr: [
+      {
+        label: "Cas équilibré",
+        supplies: [30, 40, 50], demands: [25, 35, 40],
+        costs: [[2,3,1],[5,4,8],[5,6,8]],
+      },
+      {
+        label: "Livraison express",
+        supplies: [50, 30, 40], demands: [40, 30, 30],
+        costs: [[1,4,6],[3,2,5],[7,3,2]],
+      },
+      {
+        label: "Distribution régionale",
+        supplies: [60, 60, 80], demands: [50, 70, 60],
+        costs: [[4,8,5],[6,3,7],[9,5,3]],
+      },
+    ],
+  };
+
+  function loadMipExample(idx) {
+    const ex = EXAMPLES.mip[idx];
+    document.getElementById("mip-profit_a").value = ex.profit_a;
+    document.getElementById("mip-profit_b").value = ex.profit_b;
+    const list = document.getElementById("mip-cst-list");
+    list.innerHTML = "";
+    mipCstCount = 0;
+    ex.constraints.forEach(c => addMipConstraint(c.name, c.ca, c.cb, c.rhs));
+  }
+
+  function loadCpExample(idx) {
+    const ex = EXAMPLES.cp[idx];
+    document.getElementById("cp-n-vars").value = ex.n_vars;
+    document.getElementById("cp-min").value    = ex.min_val;
+    document.getElementById("cp-max").value    = ex.max_val;
+    buildCpConstraintUI();
+    const adCb = document.getElementById("cp-all-diff");
+    if (adCb) adCb.checked = ex.all_diff;
+    document.querySelectorAll(".cp-order-pair").forEach(cb => {
+      const i = parseInt(cb.dataset.i), j = parseInt(cb.dataset.j);
+      cb.checked = ex.order_pairs.some(([pi, pj]) => pi === i && pj === j);
+    });
+  }
+
+  function loadTrExample(idx) {
+    const ex = EXAMPLES.tr[idx];
+    ["tr-s0","tr-s1","tr-s2"].forEach((id, i) => document.getElementById(id).value = ex.supplies[i]);
+    ["tr-d0","tr-d1","tr-d2"].forEach((id, i) => document.getElementById(id).value = ex.demands[i]);
+    [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]].forEach(([r,c]) => {
+      document.getElementById(`c${r}${c}`).value = ex.costs[r][c];
+    });
+  }
+
+  // Boutons exemples
+  document.querySelectorAll(".example-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const type = btn.dataset.ex;
+      const idx  = parseInt(btn.dataset.idx);
+      document.querySelectorAll(`.example-btn[data-ex="${type}"]`).forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (type === "mip") loadMipExample(idx);
+      if (type === "cp")  loadCpExample(idx);
+      if (type === "tr")  loadTrExample(idx);
+    });
+  });
+
+  // Charger les exemples par défaut au démarrage
+  loadMipExample(0);
+  loadTrExample(0);
+</script>
+</body>
+</html>
