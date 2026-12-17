@@ -76,6 +76,20 @@ de 40 places (500 €) et de 30 places (400 €), en **minimisant** le coût.
 6 bus de 40 places, 2 bus de 30 places, coût = 3800 €
 ```
 
+#### `solve_transport.py` — Transport (MIP)
+Problème de transport en **MIP** : 3 entrepôts (offres 30, 40, 50), 3 clients (demandes 25, 35, 40),
+matrice de coûts unitaires, coût total **minimisé**. C'est le même cas que l'onglet Transport
+(cas équilibré), sans Flask.
+
+- **Solveur** : IBM CPLEX (via `docplex.mp`)
+- **Lancement** : `python solve_transport.py`
+
+```
+Statut : OPTIMAL_SOLUTION
+Coût total minimum : 375 EUR
+Routes actives : 5
+```
+
 #### `cpo_setup.py` — configuration automatique de CP Optimizer
 `pip install cplex` installe `cpoptimizer.exe` dans le dossier `Scripts` de Python, qui n'est
 pas toujours dans le `PATH`. Ce module le localise et le déclare à `docplex.cp` à l'import.
@@ -151,4 +165,4 @@ pip install -r requirements.txt
 |---|---|---|---|
 | PuLP + CBC | MIP | Open source | `optimisation_profit.py` |
 | OR-Tools CP-SAT | CP + MIP | Open source (Google) | `ortools_example.py` |
-| IBM CPLEX (docplex) | MIP (CPLEX) + CP (CP Optimizer) | Commercial / Community | `app_cplex.py`, `_test_*.py`, `zoocpo_bus.py` |
+| IBM CPLEX (docplex) | MIP (CPLEX) + CP (CP Optimizer) | Commercial / Community | `app_cplex.py`, `_test_*.py`, `zoocpo_bus.py`, `solve_transport.py` |

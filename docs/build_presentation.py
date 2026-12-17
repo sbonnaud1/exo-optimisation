@@ -176,7 +176,7 @@ for x in (4.52, 8.59):
     a.fill.solid(); a.fill.fore_color.rgb = BLUE; a.line.fill.background()
 text(s, 0.7, 5.3, 11.9, 1.7, [
     ("Fichiers clés", 16, True, NAVY),
-    ("app_cplex.py · cpo_setup.py · zoocpo_bus.py · _test_cp_enum.py · docs/GUIDE.md", 14, False, TEXT, True),
+    ("app_cplex.py · cpo_setup.py · zoocpo_bus.py · solve_transport.py · _test_cp_enum.py · docs/GUIDE.md", 14, False, TEXT, True),
     ("Version autonome sans CPLEX : PuLP + CBC et OR-Tools CP-SAT (open source)", 14, False, TEXT, True),
 ])
 
@@ -295,6 +295,7 @@ card(s, 0.7, 1.6, 5.8, 3.0, "Démarrage rapide", [
     "pip install -r requirements.txt",
     "start.bat  →  http://localhost:5001",
     "python zoocpo_bus.py  (bus en CP)",
+    "python solve_transport.py  (transport, 375 €)",
     "python _test_cp_enum.py  (3 solutions)",
 ], size=14)
 card(s, 6.8, 1.6, 5.8, 3.0, "Documentation", [

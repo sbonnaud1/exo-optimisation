@@ -194,6 +194,9 @@ On dispose de **sources** (entrepôts) avec une offre, et de **destinations** av
 Une matrice donne le coût unitaire de chaque trajet. Le solveur choisit les quantités à
 acheminer sur chaque route pour satisfaire les demandes au coût total minimum.
 
+C'est un modèle **MIP** (CPLEX, `docplex.mp`) : variables entières, objectif `minimize`.
+Le cas équilibré existe aussi en script autonome : [`solve_transport.py`](../solve_transport.py).
+
 ### Exemple 1 : « Cas équilibré »
 
 **Paramètres**
