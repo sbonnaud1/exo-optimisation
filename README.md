@@ -66,7 +66,7 @@ Même problème que PuLP mais résolu avec le solveur IBM CPLEX.
 - **Lancement** : `python _test_cp_enum.py`
 
 #### `zoocpo_bus.py` — CP optimisation (problème des bus)
-Modèle inspiré de `zoocpo.py` d'AlexFleischerParis : transporter 300 passagers avec des bus
+Modèle inspiré de [`zoocpo.py`](https://github.com/AlexFleischerParis/zoodocplex/blob/master/zoocpo.py) d'AlexFleischerParis : transporter 300 passagers avec des bus
 de 40 places (500 €) et de 30 places (400 €), en **minimisant** le coût.
 
 - **Solveur** : IBM CP Optimizer (via `docplex.cp`)
@@ -111,7 +111,24 @@ Interface web avec 4 onglets :
 | 🚌 CP optimisation | `POST /solve-cp-opt` | Minimiser le coût d'une flotte de bus (CP Optimizer) |
 | 🚚 Transport | `POST /solve-transport` | Minimiser coût de transport sources → destinations |
 
-Aperçu des résultats (exemples intégrés à l'interface) :
+Résultats de référence (exemples intégrés à l'interface) :
+
+| Onglet | Exemple | Résultat |
+|---|---|---|
+| MIP | Usine classique (50 € / 40 €) | A = 0, B = 10, profit 400 € |
+| MIP | Boulangerie (30 € / 45 €) | A = 2, B = 8, profit 420 € |
+| MIP | Électronique (120 € / 80 €) | A = 6, B = 5, profit 1120 € |
+| CP satisfaction | 3 variables [1..3], ordre V0 < V1 | 3 solutions |
+| CP satisfaction | 4 variables [1..4], deux paires d'ordre | 6 solutions |
+| CP satisfaction | 4 variables [0..3], une paire d'ordre | 12 solutions |
+| CP optimisation | Bus 40 / 30 places, 300 passagers | 6 A + 2 B, 3800 € |
+| CP optimisation | Petit groupe, 130 passagers | 1 A + 4 B, 1700 € |
+| CP optimisation | Grand événement, 1000 passagers | 0 A + 40 B, 12000 € |
+| Transport | Cas équilibré | 375 € |
+| Transport | Livraison express | 160 € |
+| Transport | Distribution régionale | 610 € |
+
+Aperçu des résultats :
 
 | MIP — Usine classique | CP — 4 variables | Transport — Cas équilibré |
 |---|---|---|
@@ -122,6 +139,9 @@ lecture pas à pas de chaque onglet.
 
 📊 **[Présentation PowerPoint](docs/Presentation_exo-optimisation.pptx)** : 10 diapositives qui
 expliquent l'application (régénérable avec `python docs\build_presentation.py`).
+
+📄 Une documentation Word (`documentation_solveurs.docx`, 4 problèmes, formulations, exemples
+et glossaire) est maintenue à part, hors dépôt, et reste alignée sur ces résultats.
 
 #### Validation des entrées
 
@@ -137,7 +157,8 @@ dans l'interface.
 | `/solve-transport` | 1 à 10 sources et destinations, offres/demandes ≥ 0, matrice des coûts de dimension sources × destinations |
 
 > L'app écoute sur `127.0.0.1:5001` uniquement et démarre en `debug=True` :
-> à désactiver avant tout déploiement.
+> à désactiver avant tout déploiement. Il n'y a qu'une seule application (port 5001) ;
+> l'ancienne version open source sur le port 5000 n'existe plus.
 
 ---
 

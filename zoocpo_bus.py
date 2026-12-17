@@ -1,5 +1,7 @@
 """Optimisation CP : problème des bus (d'après zoocpo.py d'Alex Fleischer).
 
+Source : https://github.com/AlexFleischerParis/zoodocplex/blob/master/zoocpo.py
+
 40 places à 500 EUR, 30 places à 400 EUR, 300 passagers, coût minimal.
 Résultat attendu : 6 bus de 40 places + 2 bus de 30 places (3 800 EUR).
 """
