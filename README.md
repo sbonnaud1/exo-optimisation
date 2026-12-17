@@ -27,9 +27,9 @@ Maximiser le profit d'une entreprise fabriquant deux produits sous contraintes d
 - **Lancement** : `run_pulp.bat` ou `python optimisation_profit.py`
 
 ```
-Produire 3.0 unités de Produit A
-Produire 4.0 unités de Produit B
-Profit Maximum = 310.0 €
+Produire 0.0 unités de Produit A
+Produire 10.0 unités de Produit B
+Profit Maximum = 400.0 €
 ```
 
 #### `ortools_example.py` — CP avec OR-Tools CP-SAT
@@ -41,8 +41,11 @@ Trouver toutes les affectations entières de variables satisfaisant des contrain
 
 ```
 Solution trouvée :
-X = 3, Y = 2, Z = 1
+X = 3
+Y = 1
+Z = 2
 ```
+(Plusieurs solutions sont valides ; le solveur en renvoie une.)
 
 #### `_test_cplex.py` — MIP avec IBM CPLEX (docplex)
 Même problème que PuLP mais résolu avec le solveur IBM CPLEX.
