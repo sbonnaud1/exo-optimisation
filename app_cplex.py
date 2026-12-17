@@ -1,5 +1,7 @@
 from flask import Flask, render_template, request, jsonify
-from docplex.mp.model import Model
+from docplex.mp.model import Model          # MIP / LP  (moteur CPLEX)
+from docplex.cp.model import CpoModel       # CP        (moteur CP Optimizer)
+import cpo_setup                            # noqa: F401  (localise cpoptimizer)
 import math
 import time
 
@@ -121,7 +123,7 @@ def solve():
         })
 
 
-# ── Route CP (CPLEX MIP — énumération par exclusion) ────────────────────────
+# ── Route CP (CP Optimizer — satisfaction : énumération des solutions) ──────
 # Payload : { n_vars, min_val, max_val, all_diff, order_pairs }
 @app.route("/solve-cp", methods=["POST"])
 def solve_cp():
@@ -142,58 +144,29 @@ def solve_cp():
         integer(p[0], "Indice de paire d'ordre")
         integer(p[1], "Indice de paire d'ordre")
 
-    solutions  = []
-    t0         = time.perf_counter()
-    LIMIT      = 100
-    BIG_M      = hi - lo + 1
+    LIMIT = 100
 
-    while len(solutions) < LIMIT:
-        m   = Model(f"CP_iter_{len(solutions)}")
-        vs  = [m.integer_var(lb=lo, ub=hi, name=f"V{i}") for i in range(n)]
+    # Modèle CP : variables entières + contraintes globales, sans objectif
+    # (problème de satisfaction). CP Optimizer énumère les solutions.
+    mdl = CpoModel(name="CP_Satisfaction")
+    vs  = [mdl.integer_var(lo, hi, name=f"V{i}") for i in range(n)]
+    if all_diff:
+        mdl.add(mdl.all_diff(vs))
+    for pair in pairs:
+        i, j = int(pair[0]), int(pair[1])
+        if 0 <= i < n and 0 <= j < n:
+            mdl.add(vs[i] > vs[j])
 
-        # AllDifferent → paires binaires via big-M
-        if all_diff:
-            for i in range(n):
-                for j in range(i + 1, n):
-                    b = m.binary_var(name=f"b_{i}_{j}_{len(solutions)}")
-                    m.add_constraint(vs[i] - vs[j] >= 1 - BIG_M * (1 - b))
-                    m.add_constraint(vs[j] - vs[i] >= 1 - BIG_M * b)
-
-        # Paires d'ordre
-        for pair in pairs:
-            i, j = int(pair[0]), int(pair[1])
-            if 0 <= i < n and 0 <= j < n:
-                m.add_constraint(vs[i] >= vs[j] + 1)
-
-        # Exclure les solutions déjà trouvées : au moins une variable doit différer
-        # Pour chaque solution précédente prev :
-        #   sum_k b_k >= 1  où b_k=1 implique |vs[k] - prev[k]| >= 1
-        #   b_k=0 → pas de contrainte sur vs[k] (le BIG_M relaxe tout)
-        #   b_k=1 → vs[k] != prev[k], encodé via : vs[k]-prev[k] >= 1-BIG_M*(1-c_k)
-        #                                         et prev[k]-vs[k] >= 1-BIG_M*c_k
-        #   (c_k binaire : sens de la différence ; b_k force au moins l'un des deux)
-        for s_idx, prev in enumerate(solutions):
-            excl_b = [m.binary_var(name=f"eb_{s_idx}_{k}_{len(solutions)}") for k in range(n)]
-            excl_c = [m.binary_var(name=f"ec_{s_idx}_{k}_{len(solutions)}") for k in range(n)]
-            for k in range(n):
-                b = excl_b[k]
-                c = excl_c[k]
-                # Si b=1 : vs[k] > prev[k]  OR  vs[k] < prev[k]
-                # Encodage : vs[k] - prev[k] >= 1 - BIG_M*(1-c) - BIG_M*(1-b)
-                #            prev[k] - vs[k] >= 1 - BIG_M*c      - BIG_M*(1-b)
-                m.add_constraint(vs[k] - prev[k] >= 1 - BIG_M * (1 - c) - BIG_M * (1 - b))
-                m.add_constraint(prev[k] - vs[k] >= 1 - BIG_M * c       - BIG_M * (1 - b))
-            m.add_constraint(m.sum(excl_b) >= 1)
-
-        # Objectif fictif pour forcer la résolution
-        m.minimize(m.sum(vs))
-
-        sol = m.solve(log_output=False)
-        if not sol:
-            break
-
-        solutions.append([int(round(sol[v])) for v in vs])
-
+    solutions = []
+    t0 = time.perf_counter()
+    search = mdl.start_search(SearchType="DepthFirst", Workers=1, LogVerbosity="Quiet")
+    try:
+        for sol in search:
+            solutions.append([int(sol[v]) for v in vs])
+            if len(solutions) >= LIMIT:
+                break
+    finally:
+        search.end_search()
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     return jsonify({
@@ -201,6 +174,53 @@ def solve_cp():
         "solutions":     solutions,
         "count":         len(solutions),
         "n_vars":        n,
+        "solve_time_ms": elapsed_ms,
+    })
+
+
+# ── Route CP optimisation (CP Optimizer — minimiser un coût) ────────────────
+# Même problème que zoocpo.py (docplex) : combien de bus de chaque type ?
+# Payload : { capacity_a, cost_a, capacity_b, cost_b, passengers }
+@app.route("/solve-cp-opt", methods=["POST"])
+def solve_cp_opt():
+    data = body_dict()
+    cap_a = integer(field(data, "capacity_a", "Requête"), "La capacité du bus A")
+    cap_b = integer(field(data, "capacity_b", "Requête"), "La capacité du bus B")
+    cost_a = integer(field(data, "cost_a", "Requête"), "Le coût du bus A")
+    cost_b = integer(field(data, "cost_b", "Requête"), "Le coût du bus B")
+    passengers = integer(field(data, "passengers", "Requête"), "Le nombre de passagers")
+    for label, v in (("La capacité du bus A", cap_a), ("La capacité du bus B", cap_b),
+                     ("Le coût du bus A", cost_a), ("Le coût du bus B", cost_b)):
+        if v < 1:
+            raise InputError(f"{label} doit être ≥ 1.")
+    if passengers < 0:
+        raise InputError("Le nombre de passagers doit être ≥ 0.")
+
+    mdl = CpoModel(name="buses")
+    nb_a = mdl.integer_var(0, 1000, name="nbBusA")
+    nb_b = mdl.integer_var(0, 1000, name="nbBusB")
+    mdl.add(nb_a * cap_a + nb_b * cap_b >= passengers)
+    mdl.minimize(nb_a * cost_a + nb_b * cost_b)
+
+    t0 = time.perf_counter()
+    sol = mdl.solve(LogVerbosity="Quiet", Workers=1)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+
+    if sol and sol.is_solution():
+        va, vb = int(sol[nb_a]), int(sol[nb_b])
+        return jsonify({
+            "status":        1,
+            "solve_status":  str(sol.get_solve_status()),
+            "nb_a":          va,
+            "nb_b":          vb,
+            "seats":         va * cap_a + vb * cap_b,
+            "total_cost":    va * cost_a + vb * cost_b,
+            "solve_time_ms": elapsed_ms,
+        })
+    return jsonify({
+        "status":        -1,
+        "solve_status":  str(sol.get_solve_status()) if sol else "Infeasible",
+        "nb_a": 0, "nb_b": 0, "seats": 0, "total_cost": 0,
         "solve_time_ms": elapsed_ms,
     })
 

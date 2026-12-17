@@ -1,8 +1,13 @@
 # Exercices d'Optimisation
 
 Exemples de résolution de problèmes d'optimisation en Python :
-**MIP** (Programmation Linéaire en Nombres Entiers) et **CP** (Programmation par Contraintes),
-avec des solveurs open source et IBM CPLEX.
+**MIP** (Programmation Linéaire en Nombres Entiers), **CP en satisfaction**
+(Programmation par Contraintes, sans objectif) et **CP en optimisation**
+(contraintes + `minimize`/`maximize`), avec des solveurs open source et IBM CPLEX.
+
+> **À retenir** : la CP « pure » ne maximise ni ne minimise rien : elle cherche les
+> solutions qui respectent les contraintes. Dès qu'on ajoute un objectif
+> (`minimize` / `maximize`), elle devient un problème d'optimisation.
 
 ---
 
@@ -53,11 +58,27 @@ Même problème que PuLP mais résolu avec le solveur IBM CPLEX.
 - **Solveur** : IBM CPLEX 22.2 (Community Edition)
 - **Lancement** : `python _test_cplex.py`
 
-#### `_test_cp_enum.py` — CP énumération avec IBM CPLEX
-Énumération de toutes les solutions CP via coupes d'exclusion itératives sur CPLEX MIP.
+#### `_test_cp_enum.py` — CP satisfaction avec IBM CP Optimizer
+Énumération de toutes les solutions CP (`docplex.cp`, `all_diff`, `V0 > V1`), **sans objectif** :
+3 solutions pour 3 variables dans [1..3].
 
-- **Solveur** : IBM CPLEX 22.2 (Community Edition)
+- **Solveur** : IBM CP Optimizer (via `docplex.cp`)
 - **Lancement** : `python _test_cp_enum.py`
+
+#### `zoocpo_bus.py` — CP optimisation (problème des bus)
+Modèle inspiré de `zoocpo.py` d'AlexFleischerParis : transporter 300 passagers avec des bus
+de 40 places (500 €) et de 30 places (400 €), en **minimisant** le coût.
+
+- **Solveur** : IBM CP Optimizer (via `docplex.cp`)
+- **Lancement** : `python zoocpo_bus.py`
+
+```
+6 bus de 40 places, 2 bus de 30 places, coût = 3800 €
+```
+
+#### `cpo_setup.py` — configuration automatique de CP Optimizer
+`pip install cplex` installe `cpoptimizer.exe` dans le dossier `Scripts` de Python, qui n'est
+pas toujours dans le `PATH`. Ce module le localise et le déclare à `docplex.cp` à l'import.
 
 ---
 
@@ -67,12 +88,13 @@ Même problème que PuLP mais résolu avec le solveur IBM CPLEX.
 
 ![Page d'accueil de l'app](docs/screenshots/00-accueil.png)
 
-Interface web avec 3 onglets :
+Interface web avec 4 onglets :
 
 | Onglet | Route | Description |
 |---|---|---|
 | 📊 MIP | `POST /solve` | Maximiser profit (Produit A/B) avec N contraintes dynamiques |
-| 🧩 CP | `POST /solve-cp` | Énumérer toutes les solutions CP (AllDifferent, ordre) |
+| 🧩 CP satisfaction | `POST /solve-cp` | Énumérer toutes les solutions CP (AllDifferent, ordre), sans objectif |
+| 🚌 CP optimisation | `POST /solve-cp-opt` | Minimiser le coût d'une flotte de bus (CP Optimizer) |
 | 🚚 Transport | `POST /solve-transport` | Minimiser coût de transport sources → destinations |
 
 Aperçu des résultats (exemples intégrés à l'interface) :
@@ -84,6 +106,9 @@ Aperçu des résultats (exemples intégrés à l'interface) :
 📖 **[Guide illustré avec exemples commentés](docs/GUIDE.md)** : paramètres, résultats et
 lecture pas à pas de chaque onglet.
 
+📊 **[Présentation PowerPoint](docs/Presentation_exo-optimisation.pptx)** : 10 diapositives qui
+expliquent l'application (régénérable avec `python docs\build_presentation.py`).
+
 #### Validation des entrées
 
 Les entrées de chaque route sont validées côté serveur. En cas d'entrée invalide,
@@ -94,6 +119,7 @@ dans l'interface.
 |---|---|
 | `/solve` | 20 contraintes max ; nombres finis, \|valeur\| ≤ 1 000 000 |
 | `/solve-cp` | min ≤ max, intervalle ≤ 1000 valeurs, entiers, 30 paires d'ordre max |
+| `/solve-cp-opt` | capacités et coûts ≥ 1, passagers ≥ 0 |
 | `/solve-transport` | 1 à 10 sources et destinations, offres/demandes ≥ 0, matrice des coûts de dimension sources × destinations |
 
 > L'app écoute sur `127.0.0.1:5001` uniquement et démarre en `debug=True` :
@@ -112,6 +138,10 @@ pip install -r requirements.txt
 > **docplex** fonctionne sans licence CPLEX complète grâce à la
 > [Community Edition](https://www.ibm.com/products/ilog-cplex-optimization-studio/cplex-optimizer)
 > (limite : 1000 variables × 1000 contraintes — suffisant pour tous ces exemples).
+>
+> **CP Optimizer** est lancé via `cpoptimizer.exe`, installé par `pip install cplex` et
+> repéré automatiquement par `cpo_setup.py`. En Community Edition, CP Optimizer est limité
+> aux petits modèles, ce qui suffit ici.
 
 ---
 
@@ -121,4 +151,4 @@ pip install -r requirements.txt
 |---|---|---|---|
 | PuLP + CBC | MIP | Open source | `optimisation_profit.py` |
 | OR-Tools CP-SAT | CP + MIP | Open source (Google) | `ortools_example.py` |
-| IBM CPLEX (docplex) | MIP + CP | Commercial / Community | `app_cplex.py`, `_test_*.py` |
+| IBM CPLEX (docplex) | MIP (CPLEX) + CP (CP Optimizer) | Commercial / Community | `app_cplex.py`, `_test_*.py`, `zoocpo_bus.py` |

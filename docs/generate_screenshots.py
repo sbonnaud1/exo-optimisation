@@ -47,9 +47,12 @@ with sync_playwright() as p:
     page.wait_for_timeout(1500)
     shot(page, "#mip-results", "02-mip-boulangerie-resultats")
 
-    # CP : 3 variables, puis 4 variables
+    # CP satisfaction : 3 variables, puis 4 variables
     run_tab(page, "cp", 0, "04-cp-3vars")
     run_tab(page, "cp", 1, "05-cp-4vars")
+
+    # CP optimisation : problème des bus (minimiser le coût)
+    run_tab(page, "cpo", 0, "08-cpo-bus")
 
     # Transport : cas équilibré, puis distribution régionale (offre excédentaire)
     run_tab(page, "tr", 0, "06-transport-equilibre")

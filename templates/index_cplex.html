@@ -512,13 +512,14 @@
 
   <header>
     <h1>⚙️ Solveurs d'Optimisation <span class="cplex-badge">IBM CPLEX 22.2</span></h1>
-    <p>MIP — Programmation Linéaire en Nombres Entiers &nbsp;·&nbsp; CP — Programmation par Contraintes &nbsp;·&nbsp; Transport — Minimisation de Coût</p>
+    <p>MIP — Maximisation de Profit &nbsp;·&nbsp; CP — Satisfaction &amp; Optimisation &nbsp;·&nbsp; Transport — Minimisation de Coût</p>
   </header>
 
   <!-- Onglets -->
   <div class="tabs">
     <button class="tab-btn active" data-tab="mip">📊 MIP — Maximisation de Profit</button>
-    <button class="tab-btn"        data-tab="cp" >🧩 CP — Satisfaction de Contraintes</button>
+    <button class="tab-btn"        data-tab="cp" >🧩 CP — Satisfaction (sans objectif)</button>
+    <button class="tab-btn"        data-tab="cpo">🚌 CP — Optimisation (bus)</button>
     <button class="tab-btn"        data-tab="tr" >🚚 Transport — Minimisation de Coût</button>
   </div>
 
@@ -672,14 +673,15 @@
       <div class="modal">
         <button class="modal-close" data-close="help-cp-overlay">✕</button>
         <h3>CP — Comment ça marche ?</h3>
-        <p class="subtitle">Énumération de solutions par MIP avec coupes d'exclusion · IBM CPLEX 22.2</p>
+        <p class="subtitle">Problème de satisfaction · IBM CP Optimizer (docplex.cp) · IBM CPLEX 22.2</p>
 
         <h4>Le problème</h4>
         <p>On cherche des valeurs entières pour N variables dans un domaine <strong>[min, max]</strong>,
         qui satisfont simultanément un ensemble de <strong>contraintes logiques</strong>.
-        Comme CP Optimizer requiert une licence CPLEX Studio complète, cette édition utilise le
-        moteur MIP de CPLEX Community Edition avec des <strong>coupes d'exclusion itératives</strong>
-        pour énumérer toutes les solutions valides.</p>
+        C'est un problème de <strong>satisfaction</strong> : il n'y a <strong>aucun objectif</strong>,
+        donc rien n'est maximisé ni minimisé. Le solveur
+        <strong>CP Optimizer</strong> énumère simplement toutes les solutions valides
+        (recherche en profondeur avec propagation des contraintes).</p>
 
         <h4>Formulation</h4>
         <div class="formula-box">
@@ -694,18 +696,19 @@
 
         <h4>Stratégie d'énumération</h4>
         <div class="formula-box">
-          <span class="comment">// Pour chaque itération k :</span><br>
-          Résoudre MIP avec contraintes + exclusion des k-1 solutions précédentes<br>
-          Si infaisable → arrêt<br>
-          Sinon → enregistrer solution, ajouter une coupe d'exclusion, relancer
+          <span class="comment">// docplex.cp — aucun objectif</span><br>
+          mdl = CpoModel()<br>
+          mdl.add(all_diff(vs)) ; mdl.add(vs[i] &gt; vs[j])<br>
+          s = mdl.start_search(SearchType="DepthFirst")<br>
+          <span class="comment">// chaque itération sur s retourne une solution valide</span>
         </div>
 
         <h4>Paramètres</h4>
         <div class="info-grid">
           <div class="info-card"><div class="ic-title">Domaine [min, max]</div><div class="ic-body">Plage de valeurs entières dans laquelle chaque variable peut prendre une valeur.</div></div>
-          <div class="info-card"><div class="ic-title">AllDifferent</div><div class="ic-body">Encodé via des variables binaires big-M : chaque paire (i,j) a une variable de signe imposant |Vi − Vj| ≥ 1.</div></div>
-          <div class="info-card"><div class="ic-title">Vi &gt; Vj</div><div class="ic-body">Contrainte directe : Vi ≥ Vj + 1 ajoutée au modèle MIP.</div></div>
-          <div class="info-card"><div class="ic-title">Temps solveur</div><div class="ic-body">Temps total cumulé sur toutes les itérations d'énumération.</div></div>
+          <div class="info-card"><div class="ic-title">AllDifferent</div><div class="ic-body">Contrainte globale native de CP Optimizer : toutes les variables prennent des valeurs distinctes.</div></div>
+          <div class="info-card"><div class="ic-title">Vi &gt; Vj</div><div class="ic-body">Contrainte d'ordre directe entre deux variables.</div></div>
+          <div class="info-card"><div class="ic-title">Temps solveur</div><div class="ic-body">Temps total de l'énumération (limitée à 100 solutions).</div></div>
         </div>
 
         <h4>Lire les résultats</h4>
@@ -715,12 +718,10 @@
           <li><strong>Badge vert</strong> = au moins une solution existe · <strong>Badge rouge</strong> = aucune solution.</li>
         </ul>
 
-        <h4>Différence clé avec MIP</h4>
-        <p>Le MIP <em>optimise</em> une valeur (profit, coût). Le CP <em>satisfait</em> des règles — il n'y a pas de meilleure solution, seulement des solutions valides ou non.</p>
-
-        <h4>Différence clé avec l'édition PuLP+OR-Tools</h4>
-        <p>L'édition PuLP utilise OR-Tools CP-SAT (vrai solveur CP). Ici, CPLEX MIP + coupes d'exclusion simule
-        l'énumération — légèrement plus lent sur de grands domaines, mais identique en résultats.</p>
+        <h4>Satisfaction ou optimisation ?</h4>
+        <p>Sans objectif, le CP <em>satisfait</em> des règles : il n'y a pas de « meilleure » solution, seulement des solutions valides ou non.
+        Le CP peut aussi <em>optimiser</em> dès qu'on ajoute un objectif (<code>minimize</code> / <code>maximize</code>) :
+        voir l'onglet « CP — Optimisation (bus) ».</p>
       </div>
     </div>
 
@@ -730,7 +731,7 @@
       <!-- Exemples CP -->
       <div class="example-bar">
         <span class="ex-label">Exemples :</span>
-        <button class="example-btn active" data-ex="cp" data-idx="0" title="3 variables dans [1..3] · AllDifferent + X>Y — 2 solutions">🔢 3 vars [1..3]</button>
+        <button class="example-btn active" data-ex="cp" data-idx="0" title="3 variables dans [1..3] · AllDifferent + X>Y — 3 solutions">🔢 3 vars [1..3]</button>
         <button class="example-btn"        data-ex="cp" data-idx="1" title="4 variables dans [1..4] · AllDifferent + X>Y + X>Z — plus de solutions">🔣 4 vars [1..4]</button>
         <button class="example-btn"        data-ex="cp" data-idx="2" title="4 variables dans [0..3] · AllDifferent — domaine avec zéro inclus">🧮 4 vars [0..3]</button>
       </div>
@@ -739,8 +740,8 @@
         On cherche toutes les façons d'affecter des valeurs entières à <strong>N variables</strong>
         dans un domaine <strong>[min, max]</strong>, en respectant des contraintes logiques
         (toutes distinctes, relations d'ordre).
-        Il n'y a pas de fonction à optimiser — CPLEX énumère
-        <strong>toutes les solutions valides</strong> via des coupes d'exclusion itératives.
+        <strong>Il n'y a aucune fonction à optimiser</strong> : c'est un problème de satisfaction.
+        CP Optimizer énumère <strong>toutes les solutions valides</strong>.
       </p>
 
       <!-- Nombre de variables + domaine -->
@@ -779,12 +780,12 @@
           <div class="cp-count-label">solutions valides trouvées</div>
         </div>
         <div style="color:#57606a;font-size:0.875rem;line-height:1.6">
-          CPLEX MIP + coupes d'exclusion itératives —<br>
+          CP Optimizer (satisfaction, sans objectif) —<br>
           toutes les affectations satisfaisant les contraintes.
         </div>
       </div>
 
-      <!-- Détails solveur CPLEX -->
+      <!-- Détails solveur -->
       <div class="solver-detail" id="cp-solver-detail" style="margin-bottom:16px">
         <div class="sd-item"><span class="sd-label">⏱ Temps total</span><span class="sd-value" id="cp-sd-time">—</span></div>
       </div>
@@ -798,6 +799,98 @@
     </div>
 
   </div><!-- /panel-cp -->
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PANNEAU CP — OPTIMISATION (bus)
+  ══════════════════════════════════════════════════════════════ -->
+  <div class="tab-panel" id="panel-cpo">
+
+    <div class="overlay" id="help-cpo-overlay">
+      <div class="modal">
+        <button class="modal-close" data-close="help-cpo-overlay">✕</button>
+        <h3>CP — Optimisation : comment ça marche ?</h3>
+        <p class="subtitle">IBM CP Optimizer · docplex.cp · inspiré de zoocpo.py</p>
+
+        <h4>Le problème</h4>
+        <p>Transporter un groupe de passagers avec deux types de bus (capacité et coût différents),
+        au <strong>coût total minimal</strong>. Ici le CP <em>optimise</em> parce qu'on lui donne
+        un <strong>objectif</strong> (<code>minimize</code>) en plus des contraintes.</p>
+
+        <h4>Formulation</h4>
+        <div class="formula-box">
+          <span class="comment">// Variables entières</span><br>
+          nbA, nbB ∈ [0 .. 1000]<br><br>
+          <span class="comment">// Contrainte</span><br>
+          nbA × capA + nbB × capB ≥ passagers<br><br>
+          <span class="comment">// Objectif</span><br>
+          minimize( nbA × coûtA + nbB × coûtB )
+        </div>
+
+        <h4>Exemple de référence</h4>
+        <p>40 places à 500 € et 30 places à 400 € pour 300 passagers :
+        la solution optimale est <strong>6 bus de 40 places + 2 bus de 30 places</strong>, soit <strong>3 800 €</strong>.</p>
+
+        <h4>CP et optimisation</h4>
+        <p>Un modèle CP sans objectif cherche des solutions valides (onglet « Satisfaction »).
+        Avec <code>minimize</code> ou <code>maximize</code>, CP Optimizer cherche la meilleure
+        et prouve son optimalité (statut <em>Optimal</em>).</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Paramètres <button class="help-btn" data-open="help-cpo-overlay">? Aide</button></h2>
+
+      <div class="example-bar">
+        <span class="ex-label">Exemples :</span>
+        <button class="example-btn active" data-ex="cpo" data-idx="0" title="40 places à 500 € · 30 places à 400 € · 300 passagers → 6 + 2 bus, 3 800 €">🚌 Bus 40 / 30 places</button>
+        <button class="example-btn"        data-ex="cpo" data-idx="1" title="50 places à 700 € · 20 places à 250 € · 130 passagers">👥 Petit groupe</button>
+        <button class="example-btn"        data-ex="cpo" data-idx="2" title="60 places à 800 € · 25 places à 300 € · 1000 passagers">🎪 Grand événement</button>
+      </div>
+
+      <p class="panel-intro">
+        Combien de bus de chaque type faut-il pour transporter tous les passagers
+        au <strong>coût minimal</strong> ? Contrairement à l'onglet précédent, ce modèle CP
+        possède un <strong>objectif</strong> : CP Optimizer <strong>minimise</strong> le coût total.
+      </p>
+
+      <div class="grid-2" style="margin-bottom:16px">
+        <label>Bus A — capacité (places)
+          <input type="number" id="cpo-cap-a" value="40" min="1" step="1"/>
+        </label>
+        <label>Bus A — coût (€)
+          <input type="number" id="cpo-cost-a" value="500" min="1" step="1"/>
+        </label>
+        <label>Bus B — capacité (places)
+          <input type="number" id="cpo-cap-b" value="30" min="1" step="1"/>
+        </label>
+        <label>Bus B — coût (€)
+          <input type="number" id="cpo-cost-b" value="400" min="1" step="1"/>
+        </label>
+      </div>
+      <div style="margin-bottom:24px">
+        <label>Nombre de passagers
+          <input type="number" id="cpo-pax" value="300" min="0" step="1"/>
+        </label>
+      </div>
+
+      <button class="btn-solve" id="cpo-btn">Résoudre →</button>
+      <p class="error-msg" id="cpo-error">Erreur lors de la résolution. Vérifiez les paramètres.</p>
+    </div>
+
+    <div class="card" id="cpo-results" style="display:none">
+      <h2>Résultats <span class="status-badge" id="cpo-badge">Optimal</span></h2>
+      <div class="result-grid">
+        <div class="stat"><div class="value" id="cpo-res-a">—</div><div class="label">Bus A</div></div>
+        <div class="stat"><div class="value" id="cpo-res-b">—</div><div class="label">Bus B</div></div>
+        <div class="stat"><div class="value" id="cpo-res-seats">—</div><div class="label">Places</div></div>
+        <div class="stat highlight"><div class="value" id="cpo-res-cost">—</div><div class="label">Coût minimum (€)</div></div>
+      </div>
+      <div class="solver-detail" id="cpo-solver-detail">
+        <div class="sd-item"><span class="sd-label">⏱ Temps</span><span class="sd-value" id="cpo-sd-time">—</span></div>
+      </div>
+    </div>
+
+  </div><!-- /panel-cpo -->
 
   <!-- ═══════════════════════════════════ ONGLET TRANSPORT ═════════════════ -->
   <div class="tab-panel" id="panel-tr">
@@ -1370,6 +1463,41 @@
     btn.textContent = "Résoudre →"; btn.disabled = false;
   });
 
+  /* ── CP optimisation (bus) ────────────────────────────────────── */
+  document.getElementById("cpo-btn").addEventListener("click", async () => {
+    const btn = document.getElementById("cpo-btn");
+    const err = document.getElementById("cpo-error");
+    err.style.display = "none";
+    btn.textContent = "Calcul en cours…"; btn.disabled = true;
+
+    const payload = {
+      capacity_a: parseInt(document.getElementById("cpo-cap-a").value),
+      cost_a:     parseInt(document.getElementById("cpo-cost-a").value),
+      capacity_b: parseInt(document.getElementById("cpo-cap-b").value),
+      cost_b:     parseInt(document.getElementById("cpo-cost-b").value),
+      passengers: parseInt(document.getElementById("cpo-pax").value),
+    };
+
+    try {
+      const res  = await fetch("/solve-cp-opt", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur lors de la résolution. Vérifiez les paramètres.");
+
+      document.getElementById("cpo-results").style.display = "block";
+      const badge = document.getElementById("cpo-badge");
+      if (data.status === 1) { badge.textContent = "✓ " + data.solve_status; badge.className = "status-badge"; }
+      else                   { badge.textContent = "✗ " + data.solve_status; badge.className = "status-badge error"; }
+
+      document.getElementById("cpo-res-a").textContent     = data.nb_a;
+      document.getElementById("cpo-res-b").textContent     = data.nb_b;
+      document.getElementById("cpo-res-seats").textContent = data.seats;
+      document.getElementById("cpo-res-cost").textContent  = data.total_cost.toLocaleString("fr-FR");
+      document.getElementById("cpo-sd-time").textContent   = data.solve_time_ms + " ms";
+    } catch(e) { err.textContent = e.message; err.style.display = "block"; }
+
+    btn.textContent = "Résoudre →"; btn.disabled = false;
+  });
+
   /* ── TRANSPORT ────────────────────────────────────────────────── */
   document.getElementById("tr-btn").addEventListener("click", async () => {
     const btn = document.getElementById("tr-btn");
@@ -1500,6 +1628,11 @@
       { label: "4 vars [1..4]", n_vars: 4, min_val: 1, max_val: 4, all_diff: true,  order_pairs: [[0,1],[2,3]] },
       { label: "4 vars [0..3]", n_vars: 4, min_val: 0, max_val: 3, all_diff: true,  order_pairs: [[0,2]] },
     ],
+    cpo: [
+      { label: "Bus 40 / 30 places", capacity_a: 40, cost_a: 500, capacity_b: 30, cost_b: 400, passengers: 300 },
+      { label: "Petit groupe",       capacity_a: 50, cost_a: 700, capacity_b: 20, cost_b: 250, passengers: 130 },
+      { label: "Grand événement",    capacity_a: 60, cost_a: 800, capacity_b: 25, cost_b: 300, passengers: 1000 },
+    ],
     tr: [
       {
         label: "Cas équilibré",
@@ -1543,6 +1676,15 @@
     });
   }
 
+  function loadCpoExample(idx) {
+    const ex = EXAMPLES.cpo[idx];
+    document.getElementById("cpo-cap-a").value  = ex.capacity_a;
+    document.getElementById("cpo-cost-a").value = ex.cost_a;
+    document.getElementById("cpo-cap-b").value  = ex.capacity_b;
+    document.getElementById("cpo-cost-b").value = ex.cost_b;
+    document.getElementById("cpo-pax").value    = ex.passengers;
+  }
+
   function loadTrExample(idx) {
     const ex = EXAMPLES.tr[idx];
     ["tr-s0","tr-s1","tr-s2"].forEach((id, i) => document.getElementById(id).value = ex.supplies[i]);
@@ -1561,6 +1703,7 @@
       btn.classList.add("active");
       if (type === "mip") loadMipExample(idx);
       if (type === "cp")  loadCpExample(idx);
+      if (type === "cpo") loadCpoExample(idx);
       if (type === "tr")  loadTrExample(idx);
     });
   });

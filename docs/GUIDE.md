@@ -1,6 +1,6 @@
 # Guide de l'application web — captures d'écran et exemples commentés
 
-Ce guide présente les trois onglets de l'app Flask (`start.bat` → http://localhost:5001)
+Ce guide présente les quatre onglets de l'app Flask (`start.bat` → http://localhost:5001)
 avec, pour chacun, les paramètres saisis, le résultat obtenu et une lecture commentée.
 
 ![Page d'accueil](screenshots/00-accueil.png)
@@ -8,8 +8,9 @@ avec, pour chacun, les paramètres saisis, le résultat obtenu et une lecture co
 | Onglet | Problème résolu | Route |
 |---|---|---|
 | [MIP](#1-onglet-mip--maximiser-un-profit) | Maximiser un profit sous contraintes de ressources | `POST /solve` |
-| [CP](#2-onglet-cp--énumérer-les-solutions) | Énumérer toutes les solutions d'un problème de contraintes | `POST /solve-cp` |
-| [Transport](#3-onglet-transport--minimiser-un-coût) | Minimiser le coût d'acheminement sources → destinations | `POST /solve-transport` |
+| [CP satisfaction](#2-onglet-cp-satisfaction--énumérer-les-solutions-sans-objectif) | Énumérer toutes les solutions d'un problème de contraintes (sans objectif) | `POST /solve-cp` |
+| [CP optimisation](#3-onglet-cp-optimisation--minimiser-le-coût-dune-flotte-de-bus) | Minimiser le coût d'une flotte de bus avec CP Optimizer | `POST /solve-cp-opt` |
+| [Transport](#4-onglet-transport--minimiser-un-coût) | Minimiser le coût d'acheminement sources → destinations | `POST /solve-transport` |
 
 Chaque onglet propose des boutons **exemples** qui pré-remplissent le formulaire : cliquez sur
 un exemple, puis sur le bouton de résolution.
@@ -85,12 +86,16 @@ Trois contraintes au lieu de deux : on peut en ajouter dynamiquement (jusqu'à 2
 
 ---
 
-## 2. Onglet CP — énumérer les solutions
+## 2. Onglet CP satisfaction — énumérer les solutions (sans objectif)
 
-La programmation par contraintes ne maximise rien : elle cherche **toutes les affectations**
+La programmation par contraintes « pure » ne maximise ni ne minimise rien : il n'y a **aucun
+objectif**. Le solveur (IBM CP Optimizer, via `docplex.cp`) cherche **toutes les affectations**
 de variables entières qui respectent des contraintes logiques. On choisit le nombre de
 variables, leur intervalle de valeurs, une contrainte **AllDifferent** (valeurs toutes
 distinctes) et des contraintes d'ordre `Vi > Vj`.
+
+Une solution n'est donc ni meilleure ni moins bonne qu'une autre : elles sont toutes valides.
+Pour désigner « la meilleure », il faut ajouter un objectif (voir l'onglet suivant).
 
 ### Exemple 1 : « 3 vars [1..3] »
 
@@ -108,7 +113,7 @@ distinctes) et des contraintes d'ordre `Vi > Vj`.
 
 **Lecture commentée**
 
-- **3 solutions** : `[2,1,3]`, `[3,2,1]`, `[3,1,2]`.
+- **3 solutions** : `[3,1,2]`, `[2,1,3]`, `[3,2,1]` (l'ordre de listing peut varier).
 - Vérification à la main : AllDifferent sur [1..3] donne 3! = 6 permutations ; la contrainte
   V0 > V1 en garde exactement la moitié, soit **3**.
 - Chaque solution est un triplet (V0, V1, V2) : par exemple `[3,1,2]` signifie V0 = 3,
@@ -130,18 +135,60 @@ distinctes) et des contraintes d'ordre `Vi > Vj`.
 
 **Lecture commentée**
 
-- **6 solutions** : `[3,1,4,2]`, `[3,2,4,1]`, `[4,1,3,2]`, `[4,3,2,1]`, `[2,1,4,3]`, `[4,2,3,1]`.
+- **6 solutions** : `[4,1,3,2]`, `[3,1,4,2]`, `[2,1,4,3]`, `[3,2,4,1]`, `[4,2,3,1]`, `[4,3,2,1]`.
 - Vérification : 4! = 24 permutations, chaque contrainte d'ordre divise par 2, donc
   24 / 2 / 2 = **6**.
 - **Plus on ajoute de contraintes, moins il reste de solutions.** À l'inverse, supprimer
   une contrainte fait grimper le nombre de solutions.
-- **Temps de calcul** : ≈ 1 s ici contre ≈ 163 ms avec 3 variables. L'énumération est
-  réalisée avec CPLEX par exclusion itérative : après chaque solution trouvée, une coupe
-  l'interdit et le modèle est résolu à nouveau. Le coût croît donc avec le nombre de solutions.
+- **Aucun « meilleur » choix** : les 6 lignes sont équivalentes, le solveur les énumère
+  simplement (recherche en profondeur, limitée à 100 solutions).
 
 ---
 
-## 3. Onglet Transport — minimiser un coût
+## 3. Onglet CP optimisation — minimiser le coût d'une flotte de bus
+
+Ici la programmation par contraintes reçoit un **objectif** (`minimize`) : c'est ce qui la
+transforme en problème d'optimisation. Le modèle est inspiré de `zoocpo.py` d'AlexFleischerParis
+(voir [`zoocpo_bus.py`](../zoocpo_bus.py)) : on transporte des passagers avec deux types de bus
+de capacités et de coûts différents, au moindre coût.
+
+### Exemple : « Bus 40 / 30 places »
+
+**Paramètres**
+
+![CP optimisation — paramètres](screenshots/08-cpo-bus-parametres.png)
+
+| Élément | Valeur |
+|---|---|
+| Bus A | 40 places, 500 € |
+| Bus B | 30 places, 400 € |
+| Passagers à transporter | 300 |
+
+Modèle résolu :
+
+```
+minimiser    500·nbA + 400·nbB
+sous         40·nbA + 30·nbB ≥ 300
+             nbA, nbB entiers dans [0, 1000]
+```
+
+**Résultat**
+
+![CP optimisation — résultat](screenshots/08-cpo-bus-resultats.png)
+
+**Lecture commentée**
+
+- **Optimum : 6 bus de 40 places et 2 bus de 30 places, coût minimum = 3 800 €.**
+- Vérification : 6·40 + 2·30 = **300 places**, pile le nombre de passagers ; coût
+  6·500 + 2·400 = 3 000 + 800 = **3 800 €**.
+- Pourquoi pas uniquement des bus de 40 ? Il en faudrait 8 (320 places) pour 4 000 €, soit
+  plus cher. Le bus de 40 places coûte 12,5 €/place contre 13,33 €/place pour celui de 30 :
+  le solveur privilégie donc le premier et complète avec le second pour éviter les places vides.
+- Statut **Optimal** : CP Optimizer a prouvé qu'aucune flotte moins chère n'existe.
+
+---
+
+## 4. Onglet Transport — minimiser un coût
 
 On dispose de **sources** (entrepôts) avec une offre, et de **destinations** avec une demande.
 Une matrice donne le coût unitaire de chaque trajet. Le solveur choisit les quantités à
@@ -216,3 +263,17 @@ python docs\generate_screenshots.py
 
 > Playwright n'est nécessaire que pour régénérer la documentation ; il n'est pas dans
 > `requirements.txt`.
+
+## Régénérer la présentation PowerPoint
+
+La présentation [`Presentation_exo-optimisation.pptx`](Presentation_exo-optimisation.pptx)
+(10 diapositives, notes de l'orateur incluses) est produite par
+[`build_presentation.py`](build_presentation.py) à partir des captures de `docs/screenshots/`.
+
+```bat
+pip install python-pptx pillow
+python docs\build_presentation.py
+```
+
+> `python-pptx` et `pillow` ne sont nécessaires que pour régénérer la présentation ; ils ne sont pas
+> dans `requirements.txt`.
