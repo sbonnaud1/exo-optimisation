@@ -65,6 +65,8 @@ Même problème que PuLP mais résolu avec le solveur IBM CPLEX.
 
 #### `app_cplex.py` — Flask + IBM CPLEX
 
+![Page d'accueil de l'app](docs/screenshots/00-accueil.png)
+
 Interface web avec 3 onglets :
 
 | Onglet | Route | Description |
@@ -72,6 +74,15 @@ Interface web avec 3 onglets :
 | 📊 MIP | `POST /solve` | Maximiser profit (Produit A/B) avec N contraintes dynamiques |
 | 🧩 CP | `POST /solve-cp` | Énumérer toutes les solutions CP (AllDifferent, ordre) |
 | 🚚 Transport | `POST /solve-transport` | Minimiser coût de transport sources → destinations |
+
+Aperçu des résultats (exemples intégrés à l'interface) :
+
+| MIP — Usine classique | CP — 4 variables | Transport — Cas équilibré |
+|---|---|---|
+| ![MIP](docs/screenshots/01-mip-usine-resultats.png) | ![CP](docs/screenshots/05-cp-4vars-resultats.png) | ![Transport](docs/screenshots/06-transport-equilibre-resultats.png) |
+
+📖 **[Guide illustré avec exemples commentés](docs/GUIDE.md)** : paramètres, résultats et
+lecture pas à pas de chaque onglet.
 
 #### Validation des entrées
 
